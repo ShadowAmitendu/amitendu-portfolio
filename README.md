@@ -111,8 +111,6 @@ npm install
 npm run dev
 ```
 * **Website preview**: `http://localhost:8080/`
-* **Admin CMS**: `http://localhost:8080/admin/`
-
 ---
 
 ## 📝 Content Management (Decap CMS)
