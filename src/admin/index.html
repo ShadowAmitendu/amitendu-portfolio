@@ -332,6 +332,36 @@
 			return "safari";
 		}
 
+		function formatShortDate(val) {
+			if (!val) return "";
+			var d = new Date(val);
+			if (isNaN(d.getTime())) return String(val);
+			return d.toLocaleDateString("en-US", {
+				month: "short",
+				day: "numeric",
+				year: "numeric",
+			});
+		}
+
+		function formatRatingStars(rating) {
+			var r = Math.max(1, Math.min(5, Math.round(Number(rating) || 0)));
+			if (!r) return "";
+			return "★".repeat(r) + "☆".repeat(5 - r);
+		}
+
+		function calcReadingTime(text) {
+			var stripped = String(text || "").replace(/<[^>]*>/g, " ").trim();
+			var words = stripped ? stripped.split(/\s+/).filter(Boolean).length : 0;
+			return Math.max(1, Math.ceil(words / 200));
+		}
+
+		function toJsArray(val) {
+			if (!val) return [];
+			if (Array.isArray(val)) return val;
+			if (val.toJS) return val.toJS();
+			return [];
+		}
+
 		/**
 		 * Renders the full retro 2007 website shell around CMS preview content.
 		 * Replicates the complete production layout:
@@ -513,7 +543,7 @@
 				var barClass = "mb-1 border px-3 py-1.5 flex items-center justify-between gap-3 text-xs shadow-[0_1px_3px_rgba(0,0,0,0.1)] " +
 					(ann.type === "alert" ? "border-[#d4a017] bg-[#fff8e1] text-[#5d4037]" : ann.type === "success" ? "border-[#66bb6a] bg-[#e8f5e9] text-[#1b5e20]" : "border-[#789bb0] bg-[#e6f2f8] text-[#164b70]");
 				var badgeClass = "font-bold uppercase tracking-wider text-[10px] px-1.5 py-0.5 border select-none shrink-0 " +
-					(ann.type === "alert" ? "border-[#d4a017] bg-[#ffecb3] text-[#795548]" : ann.type === "success" ? "border-[#66bb6a] bg-[#c8e6c9] text-[#2e7d32]" : "border-[#789bb0] bg-[#d0e5f2] text-[#164b70]");
+					(ann.type === "alert" ? "border-[#d4a017] bg-[#ffecb3] text-[#795548]" : ann.type === "success" ? "border-[#66bb6a] bg-[#c8e6c9] text-[#14532d]" : "border-[#789bb0] bg-[#d0e5f2] text-[#164b70]");
 
 				announcementBar = h(
 					"aside",
@@ -527,15 +557,30 @@
 							? h("a", { className: "shrink-0 underline font-bold hover:text-[#c0392b] ml-1", href: ann.linkUrl }, ann.linkText)
 							: null,
 					),
-					h("span", { className: "px-1.5 py-0.5 border border-[#9bb0be] bg-white text-[10px] font-bold text-[#71828b] select-none" }, "✕"),
+					h("span", { className: "px-1.5 py-0.5 border border-[#9bb0be] bg-white text-[10px] font-bold leading-none shrink-0 select-none" }, "✕"),
 				);
 			}
+
+			var siteOpts = (customSidebarOptions && customSidebarOptions.site) || {};
+			var siteTitle = siteOpts.title || "Amitendu Bikash Dhusiya";
+			var footerTitle = siteOpts.footerTitle || "Thanks for stopping by!";
+			var footerText = siteOpts.footer || "All rights reserved.";
+			var authorInfo = siteOpts.author || {
+				name: "Amitendu",
+				role: "Developer & Maker",
+				avatar: "/images/2026-10-14-authors-amitendu-bikash-dhusiya.webp",
+				bio: "Building small things for the web.",
+			};
+			var isAboutMeRoute = activeNavKey === "about" && breadcrumbs && breadcrumbs.length === 1 && breadcrumbs[0].label === "about";
+			var hideAuthorCard = customSidebarOptions && customSidebarOptions.showAuthorCard !== undefined
+				? !customSidebarOptions.showAuthorCard
+				: (activeNavKey === "home" || isAboutMeRoute);
 
 			return h(
 				"div",
 				{
 					className:
-						"site-body min-h-screen px-2 py-6 font-['Barlow_Condensed',sans-serif] text-[#222]",
+						"site-body min-h-screen px-4 py-10 font-['Barlow_Condensed',sans-serif] text-[#222]",
 				},
 				h(
 					"main",
@@ -550,7 +595,7 @@
 							className:
 								"site-header-banner absolute inset-0 h-full w-full object-cover",
 							src: headerBannerSrc || "/images/header-banner.jpg",
-							alt: "",
+							alt: (pageTitle || siteTitle || "Portfolio") + " header banner",
 						}),
 						h(
 							"div",
@@ -561,14 +606,14 @@
 									className:
 										"text-center text-xs tracking-[0.2em] text-[#b8d9e8]",
 								},
-								headerTagline || "MY WEB LOG",
+								headerTagline || "WELCOME TO MY HOMEPAGE",
 							),
 							h(
 								"h1",
 								{
 									className: "mt-1 text-center tracking-tight",
 								},
-								pageTitle || "Amitendu Bikash Dhusiya",
+								pageTitle || siteTitle,
 							),
 						),
 					),
@@ -581,7 +626,7 @@
 							"div",
 							{
 								className:
-									"site-nav-links flex flex-nowrap items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-5 py-1 text-[11px] sm:text-xs overflow-x-auto whitespace-nowrap [scrollbar-width:none]",
+									"site-nav-links flex flex-nowrap items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-5 py-1 text-[11px] sm:text-xs overflow-x-auto whitespace-nowrap scrollbar-none",
 							},
 							navElements,
 						),
@@ -596,38 +641,41 @@
 						h(
 							"aside",
 							{ className: "site-sidebar site-sidebar-left" },
-							h(
-								"div",
-								{ className: "site-sidebar-card mb-4" },
-								h(
+							!hideAuthorCard
+								? h(
 									"div",
-									{ className: "site-sidebar-card-header" },
-									"About Me",
-								),
-								h(
-									"div",
-									{ className: "site-sidebar-card-body" },
+									{ className: "site-sidebar-card mb-4" },
 									h(
 										"div",
-										{ className: "flex items-center gap-2.5" },
-										h("img", {
-											className:
-												"site-profile-frame h-11 w-11 shrink-0 object-cover",
-											src: "/images/2026-10-14-authors-amitendu-bikash-dhusiya.webp",
-											alt: "Amitendu",
-											width: 44,
-											height: 44,
-										}),
+										{ className: "site-sidebar-card-header" },
+										"About Me",
+									),
+									h(
+										"div",
+										{ className: "site-sidebar-card-body" },
+										authorInfo.avatar
+											? h(
+												"div",
+												{ className: "site-profile-frame w-full mb-2.5" },
+												h("img", {
+													className: "w-full aspect-square object-cover block",
+													src: authorInfo.avatar,
+													alt: authorInfo.name || "Amitendu",
+													width: 240,
+													height: 240,
+												}),
+											)
+											: null,
 										h(
 											"div",
-											{ className: "min-w-0" },
+											null,
 											h(
 												"p",
 												{
 													className:
 														"truncate font-bold leading-tight text-[#164b70] text-sm",
 												},
-												"Amitendu",
+												authorInfo.name || "Amitendu",
 											),
 											h(
 												"p",
@@ -635,43 +683,44 @@
 													className:
 														"mt-0.5 text-[11px] leading-tight text-[#556b78]",
 												},
-												"Developer & Maker",
+												authorInfo.role || "Developer & Maker",
+											),
+										),
+										authorInfo.bio
+											? h(
+												"p",
+												{
+													className:
+														"mt-2 text-[12px] leading-snug text-[#3b4d57] border-t border-[#d8e3ea] pt-2",
+												},
+												authorInfo.bio,
+											)
+											: null,
+										h(
+											"div",
+											{ className: "mt-2.5" },
+											h(
+												"a",
+												{
+													className: "site-button-2007 w-full justify-center",
+													href: "/resume/",
+												},
+												"View Resume",
 											),
 										),
 									),
-									h(
-										"p",
-										{
-											className:
-												"mt-2.5 text-[12px] leading-snug text-[#3b4d57] border-t border-[#d8e3ea] pt-2",
-										},
-										"Building small things for the web.",
-									),
-									h(
-										"div",
-										{ className: "mt-2.5" },
-										h(
-											"a",
-											{
-												className: "site-button-2007",
-												href: "/resume/",
-											},
-											"View Resume",
-										),
-									),
-								),
-							),
+								)
+								: null,
 						h("h2", null, leftSidebarTitle),
 						sidebarLinks,
 						(function () {
 							var rpTitle = (customSidebarOptions && customSidebarOptions.sidebarWidgets && customSidebarOptions.sidebarWidgets.recentPostsTitle) || "Recent Posts";
 							var rpLimit = (customSidebarOptions && customSidebarOptions.sidebarWidgets && customSidebarOptions.sidebarWidgets.recentPostsLimit) || 3;
 							var samplePosts = [
-								{ title: "Welcome to My Retro Web Space", date: "Oct 16, 2026", url: "/blog/welcome/" },
-								{ title: "Building with Eleventy & Windows Aero", date: "Sep 28, 2026", url: "/blog/retro-aero/" },
-								{ title: "Decap CMS Custom Previews System", date: "Aug 14, 2026", url: "/blog/cms-previews/" },
-								{ title: "Crafting Accessible Retro Themes", date: "Jul 22, 2026", url: "/blog/accessibility/" },
-								{ title: "The Joy of Lightweight Static Sites", date: "Jun 05, 2026", url: "/blog/static-joy/" }
+								{ title: "How to Update BIOS on GIGABYTE B560M DS3H AC", date: "Nov 10, 2026", url: "/blog/2026-11-10-how-to-update-bios-on-gigabyte-b560m-ds3h-ac/" },
+								{ title: "Bootcamp of SAP", date: "May 27, 2026", url: "/blog/2026-05-27-bootcamp-of-sap/" },
+								{ title: "First Year Runner Up", date: "May 10, 2026", url: "/blog/2026-05-10-first-year-runner-up/" },
+								{ title: "Hello World!", date: "May 5, 2026", url: "/blog/2026-05-04-hello-world/" },
 							].slice(0, rpLimit);
 
 							return h(
@@ -686,7 +735,7 @@
 											"div",
 											{ key: pIdx },
 											h("a", { className: "block text-[13px] leading-snug text-[#064f83] underline hover:text-[#c0392b]", href: p.url }, p.title),
-											h("span", { className: "text-[11px] text-[#71828b]" }, p.date)
+											h("span", { className: "text-[11px] text-[#485b66]" }, p.date)
 										);
 									})
 								)
@@ -696,11 +745,8 @@
 							var favTitle = (customSidebarOptions && customSidebarOptions.sidebarWidgets && customSidebarOptions.sidebarWidgets.favoritesTitle) || "Favorites";
 							var favLimit = (customSidebarOptions && customSidebarOptions.sidebarWidgets && customSidebarOptions.sidebarWidgets.favoritesLimit) || 4;
 							var sampleFavs = [
-								{ title: "Windows Aero Portfolio", type: "Project", url: "/portfolio/" },
-								{ title: "Curriculum Vitae", type: "Project", url: "/resume/" },
-								{ title: "Dopamine Detox Reading Notes", type: "Article", url: "/about/books/" },
-								{ title: "Steins;Gate Anime Review", type: "Article", url: "/about/anime/" },
-								{ title: "Retro Desktop Apps Gallery", type: "Project", url: "/about/gear/" }
+								{ title: "How to Update BIOS on GIGABYTE B560M DS3H AC", type: "Article", url: "/blog/2026-11-10-how-to-update-bios-on-gigabyte-b560m-ds3h-ac/" },
+								{ title: "First Year Runner Up", type: "Article", url: "/blog/2026-05-10-first-year-runner-up/" },
 							].slice(0, favLimit);
 
 							return h(
@@ -719,7 +765,7 @@
 											),
 											h("div", null,
 												h("a", { className: "block text-[13px] leading-snug text-[#064f83] underline hover:text-[#c0392b]", href: f.url }, f.title),
-												h("span", { className: "text-[11px] text-[#71828b]" }, f.type)
+												h("span", { className: "text-[11px] text-[#485b66]" }, f.type)
 											)
 										);
 									})
@@ -838,8 +884,8 @@
 												h("img", {
 													className:
 														"h-24 w-16 object-contain border border-[#7892a3] bg-white p-0.5 shadow-[0_1px_2px_rgba(0,0,0,0.12)]",
-													src: "/images/dopamine-detox.jpg",
-													alt: "Dopamine Detox",
+													src: "/images/2026-10-15-books-mysql-crash-course.webp",
+													alt: "MySQL Crash Course",
 												}),
 											),
 											h(
@@ -855,13 +901,13 @@
 															"text-[#164b70] underline hover:text-[#c0392b]",
 														href: "/about/books/",
 													},
-													"Dopamine Detox",
+													"MySQL Crash Course",
 												),
 											),
 											h(
 												"p",
 												{ className: "text-[11px] text-[#556b78] mt-0.5" },
-												"by Thibaut Meurisse",
+												"by Rick Silva",
 											),
 										),
 									),
@@ -875,12 +921,12 @@
 									? Number(customSidebarOptions.sidebarWidgets.gamesLimit)
 									: 6;
 								var sampleMiniGames = [
-									{ name: "Honkai: Star Rail", icon: "/images/icons/steam.png" },
-									{ name: "Zenless Zone Zero", icon: "/images/icons/safari.png" },
-									{ name: "Elden Ring", icon: "/images/icons/steam.png" },
-									{ name: "Wuthering Waves", icon: "/images/icons/safari.png" },
-									{ name: "Persona 5 Royal", icon: "/images/icons/steam.png" },
-									{ name: "Clash of Clans", icon: "/images/icons/safari.png" },
+									{ name: "Honkai: Star Rail", icon: "/images/2026-10-15-games-honkai-star-rail.webp" },
+									{ name: "Zenless Zone Zero", icon: "/images/2026-10-16-games-zenless-zone-zero-2.webp" },
+									{ name: "Clash of Clans", icon: "/images/2026-10-16-games-clash-of-clans-2.webp" },
+									{ name: "Minecraft", icon: "/images/2026-10-15-games-minecraft-2.webp" },
+									{ name: "Valorant", icon: "/images/2026-10-17-games-valorant.webp" },
+									{ name: "Brawl Stars", icon: "/images/2026-10-17-games-brawl-stars-2.webp" },
 								].slice(0, gLimit);
 
 								return h(
@@ -916,8 +962,8 @@
 												},
 												h("img", {
 													className:
-														"h-24 w-16 object-cover border border-[#7892a3] bg-white p-0.5 shadow-[0_1px_2px_rgba(0,0,0,0.12)]",
-													src: "/images/genshin-impact.jpg",
+														"h-20 w-20 object-contain border border-[#7892a3] bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.12)]",
+													src: "/images/2026-10-15-games-genshin-impact.webp",
 													alt: "Genshin Impact",
 												}),
 											),
@@ -940,7 +986,7 @@
 											h(
 												"p",
 												{ className: "text-[11px] text-[#556b78] mt-0.5" },
-												"by HoYoverse",
+												"PC",
 											),
 										),
 										gLimit > 0
@@ -982,14 +1028,14 @@
 									? Number(customSidebarOptions.sidebarWidgets.softwareLimit)
 									: 8;
 								var sampleSoftware = [
-									{ name: "Visual Studio Code", icon: "/images/icons/safari.png" },
-									{ name: "Figma", icon: "/images/icons/figma.png" },
-									{ name: "GitHub Desktop", icon: "/images/icons/github.png" },
-									{ name: "Discord", icon: "/images/icons/discord.png" },
-									{ name: "Spotify", icon: "/images/icons/spotify.png" },
-									{ name: "Steam", icon: "/images/icons/steam.png" },
-									{ name: "Chrome", icon: "/images/icons/safari.png" },
-									{ name: "Notion", icon: "/images/icons/safari.png" },
+									{ name: "Visual Studio Code", icon: "/images/2026-10-15-software-visual-studio-code.webp" },
+									{ name: "Zed", icon: "/images/2026-10-16-software-zed.webp" },
+									{ name: "Antigravity", icon: "/images/2026-10-16-software-antigravity.webp" },
+									{ name: "Git", icon: "/images/2026-10-16-software-git.webp" },
+									{ name: "Rust Desk", icon: "/images/2026-10-16-software-rust-desk.webp" },
+									{ name: "GitHub", icon: "/images/2026-10-16-software-github.webp" },
+									{ name: "GitHub Desktop", icon: "/images/2026-10-16-software-github-desktop.webp" },
+									{ name: "Figma", icon: "/assets/icons/macos-figma.png" },
 								];
 								var softwareList = sLimit > 0 ? sampleSoftware.slice(0, sLimit) : sampleSoftware;
 
@@ -1042,10 +1088,10 @@
 									? Number(customSidebarOptions.sidebarWidgets.friendsLimit)
 									: 4;
 								var sampleFriends = [
-									{ name: "Hritam Samanta", role: "Friend & Peer" },
-									{ name: "Suman Mondal", role: "Webring Ally" },
-									{ name: "Subhadip Saha", role: "Designer Partner" },
-									{ name: "Anish Mukherjee", role: "Developer Ally" },
+									{ name: "Aritra Kumar", role: "Best Friend", avatar: "/images/2026-10-15-friends-aritra-kumar.webp" },
+									{ name: "Deep Koley", role: "Friend", avatar: "/images/2026-10-15-friends-deep-koley.webp" },
+									{ name: "Saumil Maulik", role: "OG Best Friend", avatar: "/images/2026-10-15-friends-saumil-maulik.webp" },
+									{ name: "Abhishek Ghosh", role: "OG Best Friend", avatar: "/images/2026-10-15-friends-abhishek-ghosh.webp" },
 								];
 								var friendsList = fLimit > 0 ? sampleFriends.slice(0, fLimit) : sampleFriends;
 
@@ -1060,14 +1106,22 @@
 											return h(
 												"div",
 												{ key: fi, className: "flex items-center gap-2" },
-												h(
-													"span",
-													{
-														className:
-															"h-5 w-5 shrink-0 border border-[#7892a3] bg-[#dce9ef] flex items-center justify-center text-[9px] font-bold text-[#164b70]",
-													},
-													"✦",
-												),
+												f.avatar
+													? h("img", {
+														className: "h-5 w-5 shrink-0 object-cover border border-[#7892a3] bg-white p-0.5",
+														src: f.avatar,
+														alt: f.name,
+														width: 20,
+														height: 20,
+													})
+													: h(
+														"span",
+														{
+															className:
+																"h-5 w-5 shrink-0 border border-[#7892a3] bg-[#dce9ef] flex items-center justify-center text-[9px] font-bold text-[#164b70]",
+														},
+														"✦",
+													),
 												h(
 													"div",
 													{ className: "min-w-0 flex-1 truncate" },
@@ -1084,7 +1138,7 @@
 														"span",
 														{
 															className:
-																"block text-[10px] text-[#71828b] leading-tight truncate",
+																"block text-[10px] text-[#485b66] leading-tight truncate",
 														},
 														f.role,
 													),
@@ -1114,19 +1168,19 @@
 						"footer",
 						{
 							className:
-								"site-footer px-5 py-4 text-center text-[14px] text-[#71828b]",
+								"site-footer px-5 py-4 text-center text-[14px] text-[#485b66]",
 						},
 						h(
 							"p",
 							{ className: "font-bold text-[#164b70]" },
-							"Thanks for stopping by!",
+							footerTitle,
 						),
 						h(
 							"p",
 							{ className: "mt-1" },
 							"© " +
 							new Date().getFullYear() +
-							" Amitendu Bikash Dhusiya. All rights reserved.",
+							" " + siteTitle + ". " + footerText,
 						),
 						h(
 							"p",
@@ -1175,6 +1229,21 @@
 								},
 								"resume",
 							),
+							h("span", { className: "px-1" }, "·"),
+							h(
+								"span",
+								{ className: "text-[#064f83] underline" },
+								"cookies",
+							),
+							h("span", { className: "px-1" }, "·"),
+							h(
+								"a",
+								{
+									className: "text-[#064f83] underline hover:text-[#c0392b]",
+									href: "/privacy/",
+								},
+								"privacy",
+							),
 						),
 						h(
 							"p",
@@ -1199,14 +1268,16 @@
 				var headerTagline =
 					entry.getIn(["data", "headerTagline"]) || "BLOG POST";
 				var date = entry.getIn(["data", "date"]);
+				var updated = entry.getIn(["data", "updated"]);
 				var author =
 					entry.getIn(["data", "author"]) || "Amitendu Bikash Dhusiya";
 				var description = entry.getIn(["data", "description"]);
 				var rawImage = entry.getIn(["data", "image"]);
 				var imageSrc = resolveAssetUrl(this.props.getAsset, rawImage);
-				var rawHeaderBanner = entry.getIn(["data", "headerBanner"]);
-				var headerBannerSrc = resolveAssetUrl(this.props.getAsset, rawHeaderBanner);
+				var imageAlt = entry.getIn(["data", "imageAlt"]) || title;
+				var rawBodyText = entry.getIn(["data", "body"]) || "";
 				var body = this.props.widgetFor("body");
+				var topics = entry.getIn(["data", "topics"]);
 				var tags = entry.getIn(["data", "tags"]);
 				var mood = entry.getIn(["data", "mood"]);
 				var music = entry.getIn(["data", "music"]);
@@ -1219,81 +1290,52 @@
 								? tags.includes("draft")
 								: false));
 
-				var formattedDate = date
-					? new Date(date).toLocaleDateString("en-US", {
-						month: "short",
-						day: "numeric",
-						year: "numeric",
-					})
-					: "Draft";
+				var formattedDate = date ? formatShortDate(date) : "Draft";
+				var formattedUpdated = updated ? formatShortDate(updated) : null;
+				var readingMins = calcReadingTime(rawBodyText);
 
+				var rawTopicSource = topics !== undefined && topics !== null ? topics : tags;
+				var topicList = toJsArray(rawTopicSource);
+				if (!Array.isArray(rawTopicSource) && typeof rawTopicSource === "string") {
+					topicList = [rawTopicSource];
+				}
 				var tagElements = [];
-				if (tags) {
-					var rawTags = tags.toJS ? tags.toJS() : tags;
-					if (Array.isArray(rawTags)) {
-						rawTags.forEach(function (t) {
-							if (t !== "blog") {
-								tagElements.push(
-									h(
-										"span",
-										{
-											key: t,
-											className:
-												"site-badge border border-[#7398b0] bg-[#e8f3f8] px-1.5 py-0.5 text-[10px] text-[#164b70]",
-										},
-										t,
-									),
-								);
-							}
-						});
-					} else if (typeof rawTags === "string" && rawTags !== "blog") {
+				topicList.forEach(function (t) {
+					if (t && t !== "blog" && t !== "post") {
 						tagElements.push(
 							h(
 								"span",
 								{
-									key: rawTags,
+									key: t,
 									className:
 										"site-badge border border-[#7398b0] bg-[#e8f3f8] px-1.5 py-0.5 text-[10px] text-[#164b70]",
 								},
-								rawTags,
+								t,
 							),
 						);
 					}
-				}
-				if (tagElements.length === 0) {
-					tagElements.push(
-						h(
-							"span",
-							{
-								key: "blog",
-								className:
-									"site-badge border border-[#7398b0] bg-[#e8f3f8] px-1.5 py-0.5 text-[10px] text-[#164b70]",
-							},
-							"blog",
-						),
-					);
-				}
+				});
 
 				var articleContent = h(
 					"article",
 					{ className: "site-entry" },
-					// Header (Merged hero card)
+					// Header (Merged hero card matching post-header.njk)
 					h(
 						"header",
 						{
 							className:
 								"site-entry-header border border-[#b2c2cc] bg-white shadow-[2px_2px_0_#cad6de] overflow-hidden",
 						},
-						// 1. Entry date & written by: name
+						// 1. Entry date, updated, reading time & written by: name
 						h(
 							"div",
 							{
 								className:
-									"border-b border-[#c6d7e0] bg-gradient-to-b from-[#f8fbfc] to-[#dce8ee] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[13px] sm:text-[14px] text-[#536a75] shadow-[inset_0_1px_0_#fff]",
+									"border-b border-[#c6d7e0] bg-linear-to-b from-[#f8fbfc] to-[#dce8ee] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[13px] sm:text-[14px] text-[#536a75] shadow-[inset_0_1px_0_#fff]",
 							},
 							h(
 								"div",
-								{ className: "flex items-center gap-2" },
+								{ className: "flex flex-wrap items-center gap-2" },
 								h(
 									"span",
 									{
@@ -1316,6 +1358,20 @@
 									"time",
 									{ className: "font-bold text-[#164b70]" },
 									formattedDate,
+								),
+								formattedUpdated
+									? h(
+										"span",
+										{ className: "text-[11px] text-[#536a75]" },
+										"(Updated: ",
+										h("time", null, formattedUpdated),
+										")",
+									)
+									: null,
+								h(
+									"span",
+									{ className: "text-[11px] text-[#556b78]" },
+									"· " + readingMins + " min read",
 								),
 							),
 							h(
@@ -1346,15 +1402,15 @@
 								},
 								h("img", {
 									className:
-										"block w-full h-auto max-h-[540px] object-cover sm:object-contain mx-auto",
+										"block w-full h-auto max-h-135 object-cover sm:object-contain mx-auto cursor-zoom-in",
 									src: imageSrc,
-									alt: title,
+									alt: imageAlt,
 								}),
 								h(
 									"div",
 									{
 										className:
-											"site-entry-hero-overlay absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0a1f2e] from-55% via-[#0a1f2e]/85 to-transparent pt-16 pb-3.5 px-4 sm:px-5 pointer-events-none",
+											"site-entry-hero-overlay absolute inset-x-0 bottom-0 bg-linear-to-t from-[#0a1f2e] from-55% via-[#0a1f2e]/85 to-transparent pt-16 pb-3.5 px-4 sm:px-5 pointer-events-none",
 									},
 									h(
 										"h1",
@@ -1371,7 +1427,7 @@
 								"div",
 								{
 									className:
-										"p-3.5 sm:p-4 bg-gradient-to-b from-[#ffffff] to-[#edf4f8] border-b border-[#c6d7e0]",
+										"p-3.5 sm:p-4 bg-linear-to-b from-[#ffffff] to-[#edf4f8] border-b border-[#c6d7e0]",
 								},
 								h(
 									"h1",
@@ -1467,7 +1523,7 @@
 						"footer",
 						{
 							className:
-								"site-entry-footer mt-4 border-t border-dashed border-[#b7cbd6] pt-3 text-xs text-[#71828b]",
+								"site-entry-footer mt-4 border-t border-dashed border-[#b7cbd6] pt-3 text-xs text-[#485b66]",
 						},
 						h(
 							"div",
@@ -1491,7 +1547,7 @@
 								h(
 									"span",
 									{ className: "text-[#064f83] underline" },
-									"Comments",
+									"comments",
 								),
 								h("span", null, "·"),
 								h(
@@ -1540,7 +1596,7 @@
 						),
 						h(
 							"div",
-							{ className: "p-4 bg-[#f8fbfc] text-xs text-[#71828b]" },
+							{ className: "p-4 bg-[#f8fbfc] text-xs text-[#485b66]" },
 							h(
 								"p",
 								null,
@@ -1570,134 +1626,358 @@
 					articleContent,
 					"blog",
 					[{ label: "blog", url: "/blog/" }, { label: title }],
-					headerBannerSrc,
+					null,
 				);
 			},
 		});
 		CMS.registerPreviewTemplate("blog", BlogPreview);
 
-		// 3. Custom Portfolio Project Preview in Full Site Shell
+		// 3. Custom Portfolio Project Preview in Full Site Shell (matches project-detail.njk)
 		var PortfolioPreview = createClass({
 			render: function () {
 				var entry = this.props.entry;
+				var getAsset = this.props.getAsset;
 				var title = entry.getIn(["data", "title"]) || "Untitled Project";
 				var headerTagline =
 					entry.getIn(["data", "headerTagline"]) || "PORTFOLIO PROJECT";
 				var description = entry.getIn(["data", "description"]);
+				var date = entry.getIn(["data", "date"]);
+				var projectType = entry.getIn(["data", "projectType"]);
+				var projectStatus = entry.getIn(["data", "projectStatus"]);
+				var platforms = toJsArray(entry.getIn(["data", "platforms"]));
+				var role = entry.getIn(["data", "role"]);
+				var context = entry.getIn(["data", "context"]);
+				var duration = entry.getIn(["data", "duration"]);
+				var stack = toJsArray(entry.getIn(["data", "stack"]));
+				var highlights = toJsArray(entry.getIn(["data", "highlights"]));
+				var links = toJsArray(entry.getIn(["data", "links"]));
+				var gallery = toJsArray(entry.getIn(["data", "gallery"]));
 				var rawImage = entry.getIn(["data", "image"]);
-				var imageSrc = resolveAssetUrl(this.props.getAsset, rawImage);
-				var rawHeaderBanner = entry.getIn(["data", "headerBanner"]);
-				var headerBannerSrc = resolveAssetUrl(this.props.getAsset, rawHeaderBanner);
+				var imageSrc = resolveAssetUrl(getAsset, rawImage);
+				var imageAlt = entry.getIn(["data", "imageAlt"]) || title;
 				var body = this.props.widgetFor("body");
-				var tags = entry.getIn(["data", "tags"]);
-				var isDraft =
-					entry.getIn(["data", "draft"]) ||
-					(tags &&
-						(typeof tags === "string"
-							? tags === "draft"
-							: tags.includes
-								? tags.includes("draft")
-								: false));
+				var isDraft = entry.getIn(["data", "draft"]) || false;
 
-				var tagElements = [];
-				if (tags) {
-					var rawTags = tags.toJS ? tags.toJS() : tags;
-					if (Array.isArray(rawTags)) {
-						rawTags.forEach(function (t) {
-							tagElements.push(
-								h(
-									"span",
-									{
-										key: t,
-										className:
-											"site-badge border border-[#7892a3] px-2 py-0.5 text-[11px] font-bold text-[#164b70] shadow-[1px_1px_0_#cad6de]",
-									},
-									t,
-								),
-							);
-						});
-					}
-				}
+				var typeLabels = {
+					desktop: "Desktop app",
+					android: "Android app",
+					web: "Web app",
+					tool: "Tool / Script",
+					academic: "Academic / College",
+				};
+				var statusLabels = {
+					"in-progress": "In progress",
+					completed: "Completed",
+					maintained: "Maintained",
+					archived: "Archived",
+					concept: "Concept",
+				};
+				var formattedDate = date ? formatShortDate(date) : null;
 
 				var portfolioContent = h(
-					"div",
-					null,
+					"article",
+					{ className: "site-project-entry" },
 					h(
 						"div",
-						{ className: "flex items-center gap-2" },
-						h(
-							"p",
-							{ className: "text-xs text-[#71828b]" },
-							"portfolio / project",
-						),
-						isDraft
-							? h(
-								"span",
-								{
-									className:
-										"inline-block bg-[#d97706] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white uppercase",
-								},
-								"DRAFT",
-							)
-							: null,
-					),
-					h(
-						"h1",
 						{
 							className:
-								"site-entry-title mt-2 border-b border-[#b7cbd6] pb-1 font-bold text-[#164b70]",
+								"site-card border border-[#9bb0be] bg-white p-0 shadow-[2px_2px_0_#cad6de] mb-5",
 						},
-						title,
-					),
-					tagElements.length > 0
-						? h("div", { className: "mt-2 flex flex-wrap gap-1.5" }, tagElements)
-						: null,
-					description
-						? h(
-							"p",
-							{ className: "mt-2 text-sm italic text-[#536a75]" },
-							description,
-						)
-						: null,
-					isDraft
-						? h(
+						// Card Header Bar
+						h(
 							"div",
 							{
 								className:
-									"my-3 border border-dashed border-[#d97706] bg-[#fffbeb] px-3.5 py-2 text-xs font-bold text-[#b45309]",
+									"border-b border-[#c6d7e0] bg-linear-to-b from-[#f8fbfc] to-[#dce8ee] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shadow-[inset_0_1px_0_#fff]",
 							},
-							"DRAFT - This project is saved as a draft and is hidden from public listings.",
-						)
-						: null,
+							h(
+								"div",
+								{ className: "flex flex-wrap items-center gap-1.5" },
+								h(
+									"span",
+									{
+										className:
+											"inline-block bg-[#164b70] text-white text-[9px] font-bold px-1.5 py-0.5 tracking-wider uppercase select-none",
+									},
+									"PROJECT",
+								),
+								isDraft
+									? h(
+										"span",
+										{
+											className:
+												"inline-block bg-[#d97706] text-white text-[9px] font-bold px-1.5 py-0.5 tracking-wider uppercase select-none",
+										},
+										"DRAFT",
+									)
+									: null,
+								projectType
+									? h(
+										"span",
+										{
+											className:
+												"site-badge border border-[#7398b0] bg-[#e8f3f8] px-1.5 py-0.5 text-[10px] font-bold text-[#164b70]",
+										},
+										typeLabels[projectType] || projectType,
+									)
+									: null,
+								projectStatus
+									? h(
+										"span",
+										{
+											className:
+												"site-badge border border-[#7892a3] bg-white px-1.5 py-0.5 text-[10px] font-bold " +
+												(projectStatus === "completed" ? "text-[#2e7d32]" : "text-[#556b78]"),
+										},
+										statusLabels[projectStatus] || projectStatus,
+									)
+									: null,
+							),
+							h(
+								"div",
+								{ className: "text-[11px] text-[#556b78]" },
+								formattedDate ? h("time", null, formattedDate) : null,
+								formattedDate && duration ? " · " : null,
+								duration ? h("span", null, duration) : null,
+							),
+						),
+						// Card Body
+						h(
+							"div",
+							{ className: "p-4 sm:p-5" },
+							h(
+								"h2",
+								{
+									className:
+										"text-xl sm:text-2xl font-bold tracking-tight text-[#164b70] uppercase leading-tight m-0",
+								},
+								title,
+							),
+							description
+								? h(
+									"p",
+									{
+										className:
+											"mt-2 text-xs sm:text-sm text-[#3b4d57] leading-relaxed italic border-l-2 border-[#164b70] pl-2.5",
+									},
+									description,
+								)
+								: null,
+							(platforms.length > 0 || role || context)
+								? h(
+									"div",
+									{
+										className:
+											"mt-4 pt-3 border-t border-[#e1ebf0] grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs",
+									},
+									platforms.length > 0
+										? h(
+											"div",
+											null,
+											h("span", { className: "font-bold text-[#164b70]" }, "Platforms:"),
+											h(
+												"div",
+												{ className: "inline-flex flex-wrap gap-1 ml-1.5" },
+												platforms.map(function (p) {
+													return h(
+														"span",
+														{
+															key: p,
+															className:
+																"site-badge border border-[#9bb0be] bg-[#edf4f8] px-1.5 py-0.5 text-[10px] text-[#164b70]",
+														},
+														p,
+													);
+												}),
+											),
+										)
+										: null,
+									role
+										? h(
+											"div",
+											null,
+											h("span", { className: "font-bold text-[#164b70]" }, "Role:"),
+											h("span", { className: "text-[#3b4d57] ml-1" }, role),
+										)
+										: null,
+									context
+										? h(
+											"div",
+											null,
+											h("span", { className: "font-bold text-[#164b70]" }, "Context:"),
+											h("span", { className: "text-[#3b4d57] ml-1" }, context),
+										)
+										: null,
+								)
+								: null,
+							stack.length > 0
+								? h(
+									"div",
+									{ className: "mt-4 pt-3 border-t border-[#e1ebf0]" },
+									h(
+										"span",
+										{
+											className:
+												"font-bold text-xs text-[#164b70] block mb-1.5 uppercase tracking-wide",
+										},
+										"Tech Stack:",
+									),
+									h(
+										"div",
+										{ className: "flex flex-wrap gap-1.5" },
+										stack.map(function (tech, idx) {
+											return h(
+												"span",
+												{
+													key: idx,
+													className:
+														"site-badge border border-[#7892a3] bg-white px-2 py-0.5 text-xs font-semibold text-[#164b70] shadow-[1px_1px_0_#cad6de]",
+												},
+												tech,
+											);
+										}),
+									),
+								)
+								: null,
+							highlights.length > 0
+								? h(
+									"div",
+									{ className: "mt-4 pt-3 border-t border-[#e1ebf0]" },
+									h(
+										"span",
+										{
+											className:
+												"font-bold text-xs text-[#164b70] block mb-1.5 uppercase tracking-wide",
+										},
+										"Key Highlights:",
+									),
+									h(
+										"ul",
+										{
+											className:
+												"list-disc list-inside space-y-1 text-xs text-[#26343d] leading-relaxed",
+										},
+										highlights.map(function (hl, idx) {
+											return h("li", { key: idx }, hl);
+										}),
+									),
+								)
+								: null,
+							links.length > 0
+								? h(
+									"div",
+									{ className: "mt-4 pt-3 border-t border-[#e1ebf0] flex flex-wrap gap-2" },
+									links.map(function (l, idx) {
+										var lData = l && l.toJS ? l.toJS() : l;
+										if (!lData || !lData.url) return null;
+										return h(
+											"a",
+											{
+												key: idx,
+												className:
+													"site-button-2007 inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold",
+												href: lData.url,
+												target: "_blank",
+												rel: "noopener noreferrer",
+											},
+											h("span", null, lData.label || "Visit Project"),
+											h(
+												"svg",
+												{
+													className: "w-3 h-3 shrink-0",
+													viewBox: "0 0 24 24",
+													fill: "none",
+													stroke: "currentColor",
+													strokeWidth: "2.5",
+													strokeLinecap: "round",
+													strokeLinejoin: "round",
+												},
+												h("path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" }),
+												h("polyline", { points: "15 3 21 3 21 9" }),
+												h("line", { x1: "10", x2: "21", y1: "14", y2: "3" }),
+											),
+										);
+									}),
+								)
+								: null,
+						),
+					),
 					imageSrc
 						? h(
 							"div",
 							{
 								className:
-									"site-entry-image-frame my-4 border border-[#7892a3] bg-white p-1 shadow-[2px_2px_0_#b8c5cc]",
+									"site-card border border-[#9bb0be] bg-white p-1 shadow-[2px_2px_0_#cad6de] mb-5",
 							},
 							h("img", {
-								className: "h-auto w-full object-contain",
+								className: "block w-full h-auto max-h-125 object-contain mx-auto",
 								src: imageSrc,
-								alt: title,
+								alt: imageAlt,
 							}),
+						)
+						: null,
+					gallery.length > 0
+						? h(
+							"div",
+							{ className: "mb-6" },
+							h(
+								"h3",
+								{
+									className:
+										"border-b border-[#b7cbd6] pb-1 text-sm font-bold text-[#164b70] uppercase tracking-wide mb-3",
+								},
+								"Screenshots & Gallery",
+							),
+							h(
+								"div",
+								{ className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+								gallery.map(function (shot, idx) {
+									var sData = shot && shot.toJS ? shot.toJS() : shot;
+									var sImg = sData ? resolveAssetUrl(getAsset, sData.image) : null;
+									if (!sImg) return null;
+									return h(
+										"figure",
+										{
+											key: idx,
+											className:
+												"site-card border border-[#9bb0be] bg-white p-1.5 shadow-[2px_2px_0_#cad6de] m-0 flex flex-col justify-between",
+										},
+										h("img", {
+											className:
+												"w-full h-44 object-cover sm:object-contain bg-[#0a1926]",
+											src: sImg,
+											alt: sData.alt || title,
+										}),
+										sData.caption
+											? h(
+												"figcaption",
+												{
+													className:
+														"mt-1.5 text-center text-xs italic text-[#556b78] border-t border-dashed border-[#b7cbd6] pt-1",
+												},
+												sData.caption,
+											)
+											: null,
+									);
+								}),
+							),
 						)
 						: null,
 					h(
 						"div",
-						{ className: "site-entry-body text-sm leading-relaxed mt-4" },
+						{ className: "site-entry-body mt-4 text-sm leading-relaxed text-[#26343d]" },
 						body,
 					),
 					h(
-						"p",
-						{ className: "mt-6" },
+						"div",
+						{ className: "mt-6 pt-3 border-t border-dashed border-[#b7cbd6]" },
 						h(
 							"a",
 							{
-								className: "text-[#064f83] underline hover:text-[#c0392b]",
+								className: "text-[#064f83] underline hover:text-[#c0392b] text-xs font-semibold",
 								href: "/portfolio/",
 							},
-							"← back to portfolio",
+							"← Back to all projects",
 						),
 					),
 				);
@@ -1708,7 +1988,7 @@
 					portfolioContent,
 					"portfolio",
 					[{ label: "portfolio", url: "/portfolio/" }, { label: title }],
-					headerBannerSrc,
+					null,
 				);
 			},
 		});
@@ -1736,7 +2016,7 @@
 				var resumeContent = h(
 					"div",
 					{ className: "site-resume" },
-					// Document Control Bar / Retro Toolbar
+					// Document Control Bar / Single Download Button (matches src/resume.njk)
 					h(
 						"div",
 						{
@@ -1758,14 +2038,10 @@
 								},
 								"CURRICULUM VITAE",
 							),
+							h("span", { className: "hidden sm:inline-block text-[#9bb0be]" }, "·"),
 							h(
 								"span",
-								{ className: "text-[#9bb0be]" },
-								"·",
-							),
-							h(
-								"span",
-								{ className: "text-[11px] font-semibold text-[#556b78]" },
+								{ className: "hidden sm:inline-block text-[11px] font-semibold text-[#556b78]" },
 								"ATS-Compliant Format",
 							),
 						),
@@ -1773,602 +2049,435 @@
 							"div",
 							null,
 							h(
-								"span",
+								pdfUrl && String(pdfUrl).trim() !== "" && pdfUrl !== "#" ? "a" : "button",
 								{
+									type: pdfUrl ? undefined : "button",
+									href: pdfUrl && String(pdfUrl).trim() !== "" && pdfUrl !== "#" ? pdfUrl : undefined,
 									className:
-										"site-button-2007 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white select-none shadow-sm",
+										"site-button-2007 inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer shadow-[inset_0_1px_1px_rgba(255,255,255,0.35)]",
 									style: { background: "linear-gradient(#236487 0%, #164b70 100%)", color: "#ffffff" },
 								},
-								"Download CV",
+								h(
+									"svg",
+									{
+										className: "w-3.5 h-3.5 shrink-0 text-white fill-none stroke-current",
+										viewBox: "0 0 24 24",
+										strokeWidth: "2.5",
+										strokeLinecap: "round",
+										strokeLinejoin: "round",
+									},
+									h("path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }),
+									h("polyline", { points: "7 10 12 15 17 10" }),
+									h("line", { x1: "12", x2: "12", y1: "15", y2: "3" }),
+								),
+								h("span", null, "Download CV"),
 							),
 						),
 					),
 
-					// Header / Title
+					// ATS-Friendly Modern Resume Document (Clean Paper Sheet)
 					h(
-						"div",
-						{ className: "border-b-2 border-[#164b70] pb-3 mb-4" },
+						"article",
+						{
+							className:
+								"site-resume-doc bg-white border border-[#c4d4de] shadow-[0_4px_24px_rgba(0,0,0,0.06),2px_2px_0_#cad6de] p-6 sm:p-10 max-w-4xl mx-auto text-[#1e293b] font-sans",
+						},
+						// 1. Header & Contact Information
 						h(
-							"div",
-							{
-								className:
-									"flex flex-wrap items-baseline justify-between gap-2",
-							},
+							"header",
+							{ className: "border-b-2 border-[#164b70] pb-4 mb-6 text-center" },
+							h(
+								"h1",
+								{
+									className:
+										"text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0f172a] uppercase leading-tight m-0",
+								},
+								heading,
+							),
+							subheading
+								? h(
+									"p",
+									{
+										className:
+											"mt-1 text-xs sm:text-sm font-bold text-[#164b70] tracking-wide uppercase",
+									},
+									subheading,
+								)
+								: null,
 							h(
 								"div",
-								null,
+								{
+									className:
+										"mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs text-[#475569]",
+								},
+								(function () {
+									var parts = [];
+									var list = toJsArray(contactDetails);
+									list.forEach(function (item, idx) {
+										var cData = item && item.toJS ? item.toJS() : item;
+										if (idx > 0) {
+											parts.push(
+												h(
+													"span",
+													{ key: "sep-" + idx, className: "text-[#94a3b8] select-none" },
+													"•",
+												),
+											);
+										}
+										if (cData && cData.url) {
+											parts.push(
+												h(
+													"a",
+													{
+														key: "c-" + idx,
+														href: cData.url,
+														target: "_blank",
+														rel: "noopener noreferrer",
+														className: "text-[#0f172a] font-medium underline hover:text-[#c0392b]",
+													},
+													cData.value,
+												),
+											);
+										} else if (cData) {
+											parts.push(
+												h(
+													"span",
+													{ key: "c-" + idx, className: "font-medium text-[#334155]" },
+													cData.value,
+												),
+											);
+										}
+									});
+									if (parts.length > 0) {
+										parts.push(
+											h(
+												"span",
+												{ key: "sep-site", className: "text-[#94a3b8] select-none" },
+												"•",
+											),
+										);
+									}
+									parts.push(
+										h(
+											"a",
+											{
+												key: "c-site",
+												href: "https://amitendu.me",
+												target: "_blank",
+												rel: "noopener noreferrer",
+												className: "text-[#0f172a] font-medium underline hover:text-[#c0392b]",
+											},
+											"amitendu.me",
+										),
+									);
+									return parts;
+								})(),
+							),
+						),
+
+						// 2. Professional Summary
+						intro
+							? h(
+								"section",
+								{ className: "mb-6" },
 								h(
 									"h2",
 									{
 										className:
-											"text-2xl font-bold tracking-tight text-[#164b70] uppercase sm:text-3xl",
+											"text-xs font-bold text-[#0f172a] uppercase tracking-wider border-b border-[#0f172a] pb-1 mb-2.5",
 									},
-									heading,
-								),
-								subheading
-									? h(
-										"p",
-										{
-											className:
-												"mt-1 text-sm font-bold text-[#536a75] tracking-wide",
-										},
-										subheading,
-									)
-									: null,
-							),
-						),
-					),
-
-					// Contact Details Strip
-					contactDetails && contactDetails.size
-						? h(
-							"div",
-							{
-								className:
-									"border border-[#9bb0be] bg-gradient-to-b from-[#f8fbfc] to-[#edf4f8] px-3.5 py-2 text-xs text-[#536a75] shadow-[inset_0_1px_0_#fff,1px_1px_0_#cad6de] mb-6",
-							},
-							h(
-								"div",
-								{
-									className: "flex flex-wrap items-center gap-x-6 gap-y-2",
-								},
-								contactDetails
-									.map(function (item, idx) {
-										return h(
-											"div",
-											{ key: idx, className: "flex items-center gap-1.5" },
-											h(
-												"span",
-												{
-													className:
-														"font-bold text-[#164b70] uppercase text-[11px] tracking-wider",
-												},
-												item.get("label") + ":",
-											),
-											h(
-												"span",
-												{ className: "text-[#064f83] font-semibold underline" },
-												item.get("value"),
-											),
-										);
-									})
-									.toArray(),
-							),
-						)
-						: null,
-
-					// Professional Summary
-					intro
-						? h(
-							"section",
-							{ className: "mb-6" },
-							h(
-								"div",
-								{
-									className:
-										"border-l-4 border-[#164b70] bg-[#f8fbfc] p-3.5 shadow-[inset_0_1px_0_#fff,1px_1px_0_#cad6de]",
-								},
-								h(
-									"div",
-									{
-										className:
-											"flex items-center gap-1.5 mb-1.5 pb-1 border-b border-[#e1ebf0]",
-									},
-									h(
-										"span",
-										{
-											className:
-												"text-[10px] font-bold text-[#164b70] uppercase tracking-wider font-sans",
-										},
-										"PROFILE OVERVIEW",
-									),
+									"Professional Summary",
 								),
 								h(
 									"p",
-									{
-										className:
-											"text-xs sm:text-[13px] leading-relaxed text-[#26343d]",
-									},
+									{ className: "text-xs leading-relaxed text-[#334155] text-justify sm:text-left" },
 									intro,
 								),
-							),
-						)
-						: null,
+							)
+							: null,
 
-					// Work Experience
-					experience && experience.size
-						? h(
-							"section",
-							{ className: "mb-6" },
-							h(
-								"div",
-								{
-									className:
-										"site-sidebar-card-header flex items-center justify-between",
-								},
-								h("span", null, "WORK EXPERIENCE & PRACTICAL TRAINING"),
+						// 3. Technical Skills
+						skillsList && skillsList.size
+							? h(
+								"section",
+								{ className: "mb-6" },
 								h(
-									"span",
+									"h2",
 									{
 										className:
-											"text-[10px] font-sans font-normal opacity-80 select-none",
+											"text-xs font-bold text-[#0f172a] uppercase tracking-wider border-b border-[#0f172a] pb-1 mb-2.5",
 									},
-									"[" + experience.size + " records]",
+									"Technical Skills",
 								),
-							),
-							h(
-								"div",
-								{ className: "mt-3 space-y-3" },
-								experience
-									.map(function (job, idx) {
-										return h(
-											"div",
-											{
-												key: idx,
-												className:
-													"site-card border border-[#9bb0be] bg-white p-3.5 shadow-[2px_2px_0_#cad6de]",
-											},
-											h(
+								h(
+									"div",
+									{ className: "space-y-1.5 text-xs text-[#334155]" },
+									skillsList
+										.map(function (cat, idx) {
+											return h(
 												"div",
 												{
-													className:
-														"flex flex-wrap items-baseline justify-between gap-2 border-b border-[#e1ebf0] pb-1.5 mb-2",
+													key: idx,
+													className: "flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2",
 												},
 												h(
-													"h4",
+													"span",
 													{
 														className:
-															"font-bold text-sm text-[#164b70] m-0",
+															"font-bold text-[#0f172a] min-w-44 shrink-0 sm:after:content-[':']",
 													},
-													job.get("role"),
+													cat.get("category"),
 												),
-												job.get("period")
-													? h(
-														"span",
-														{
-															className:
-																"site-badge border border-[#7892a3] px-2 py-0.5 text-[11px] font-bold text-[#164b70] shadow-[1px_1px_0_#cad6de] shrink-0",
-														},
-														job.get("period"),
-													)
-													: null,
-											),
-											job.get("company")
-												? h(
-													"p",
-													{
-														className:
-															"text-xs font-semibold text-[#536a75] mb-1.5 flex items-center gap-1.5",
-													},
-													h(
-														"svg",
-														{
-															className: "w-3.5 h-3.5 shrink-0 text-[#7892a3]",
-															viewBox: "0 0 24 24",
-															fill: "none",
-															stroke: "currentColor",
-															strokeWidth: "2",
-															strokeLinecap: "round",
-															strokeLinejoin: "round",
-															"aria-hidden": "true",
-														},
-														h("rect", { width: "16", height: "20", x: "4", y: "2", rx: "2", ry: "2" }),
-														h("path", { d: "M9 22v-4h6v4" }),
-														h("path", { d: "M8 6h.01" }),
-														h("path", { d: "M16 6h.01" }),
-														h("path", { d: "M12 6h.01" }),
-														h("path", { d: "M12 10h.01" }),
-														h("path", { d: "M12 14h.01" }),
-														h("path", { d: "M16 10h.01" }),
-														h("path", { d: "M16 14h.01" }),
-														h("path", { d: "M8 10h.01" }),
-														h("path", { d: "M8 14h.01" })
-													),
-													h("span", null, job.get("company")),
-												)
-												: null,
-											job.get("description")
-												? h(
-													"p",
-													{
-														className:
-															"text-xs leading-relaxed text-[#26343d] mt-1",
-													},
-													job.get("description"),
-												)
-												: null,
-										);
-									})
-									.toArray(),
-							),
-						)
-						: null,
+												h("span", { className: "text-[#334155]" }, cat.get("items")),
+											);
+										})
+										.toArray(),
+								),
+							)
+							: null,
 
-					// Education
-					education && education.size
-						? h(
-							"section",
-							{ className: "mb-6" },
-							h(
-								"div",
-								{
-									className:
-										"site-sidebar-card-header flex items-center justify-between",
-								},
-								h("span", null, "EDUCATION & ACADEMICS"),
+						// 4. Experience & Practical Training
+						experience && experience.size
+							? h(
+								"section",
+								{ className: "mb-6" },
 								h(
-									"span",
+									"h2",
 									{
 										className:
-											"text-[10px] font-sans font-normal opacity-80 select-none",
+											"text-xs font-bold text-[#0f172a] uppercase tracking-wider border-b border-[#0f172a] pb-1 mb-3",
 									},
-									"[" + education.size + " records]",
+									"Experience & Practical Training",
 								),
-							),
-							h(
-								"div",
-								{ className: "mt-3 space-y-3" },
-								education
-									.map(function (edu, idx) {
-										return h(
-											"div",
-											{
-												key: idx,
-												className:
-													"site-card border border-[#9bb0be] bg-white p-3.5 shadow-[2px_2px_0_#cad6de]",
-											},
-											h(
-												"div",
-												{
-													className:
-														"flex flex-wrap items-baseline justify-between gap-2 border-b border-[#e1ebf0] pb-1.5 mb-2",
-												},
-												h(
-													"h4",
-													{
-														className:
-															"font-bold text-sm text-[#164b70] m-0",
-													},
-													edu.get("degree"),
-												),
-												edu.get("period")
-													? h(
-														"span",
-														{
-															className:
-																"site-badge border border-[#7892a3] px-2 py-0.5 text-[11px] font-bold text-[#164b70] shadow-[1px_1px_0_#cad6de] shrink-0",
-														},
-														edu.get("period"),
-													)
-													: null,
-											),
-											edu.get("institution")
-												? h(
-													"p",
-													{
-														className:
-															"text-xs font-semibold text-[#536a75] mb-1.5 flex items-center gap-1.5",
-													},
-													h(
-														"svg",
-														{
-															className: "w-3.5 h-3.5 shrink-0 text-[#7892a3]",
-															viewBox: "0 0 24 24",
-															fill: "none",
-															stroke: "currentColor",
-															strokeWidth: "2",
-															strokeLinecap: "round",
-															strokeLinejoin: "round",
-															"aria-hidden": "true",
-														},
-														h("path", { d: "M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" }),
-														h("path", { d: "M22 10v6" }),
-														h("path", { d: "M6 12.5V16a6 3 0 0 0 12 0v-3.5" })
-													),
-													h("span", null, edu.get("institution")),
-												)
-												: null,
-											edu.get("details")
-												? h(
-													"div",
-													{
-														className:
-															"mt-2 bg-[#f4f8fa] border border-[#d8e3ea] px-2.5 py-1 text-xs text-[#536a75] inline-block font-medium",
-													},
-													edu.get("details"),
-												)
-												: null,
-										);
-									})
-									.toArray(),
-							),
-						)
-						: null,
-
-					// Technical Skills & Competencies
-					skillsList && skillsList.size
-						? h(
-							"section",
-							{ className: "mb-6" },
-							h(
-								"div",
-								{
-									className:
-										"site-sidebar-card-header flex items-center justify-between",
-								},
-								h("span", null, "TECHNICAL SKILLS & COMPETENCIES"),
 								h(
-									"span",
-									{
-										className:
-											"text-[10px] font-sans font-normal opacity-80 select-none",
-									},
-									"[" + skillsList.size + " categories]",
-								),
-							),
-							h(
-								"div",
-								{ className: "mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3" },
-								skillsList
-									.map(function (cat, idx) {
-										var itemsStr = cat.get("items") || "";
-										var skillTokens = itemsStr
-											.split(",")
-											.map(function (s) {
-												return s.trim();
-											})
-											.filter(function (s) {
-												return s.length > 0;
-											});
-										return h(
-											"div",
-											{
-												key: idx,
-												className:
-													"site-card border border-[#9bb0be] bg-white p-3 shadow-[2px_2px_0_#cad6de] flex flex-col justify-between",
-											},
-											h(
+									"div",
+									{ className: "space-y-4" },
+									experience
+										.map(function (job, idx) {
+											return h(
 												"div",
-												null,
+												{ key: idx, className: "site-resume-item break-inside-avoid" },
 												h(
 													"div",
 													{
 														className:
-															"flex items-center gap-1.5 border-b border-[#d8e3ea] pb-1.5 mb-2",
+															"flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5",
 													},
-													h("span", {
-														className:
-															"w-1.5 h-1.5 bg-[#164b70] shrink-0",
-													}),
-													h(
-														"h4",
-														{
-															className:
-																"text-xs font-bold text-[#164b70] tracking-wider uppercase m-0",
-														},
-														cat.get("category"),
-													),
-												),
-												h(
-													"div",
-													{ className: "flex flex-wrap gap-1.5" },
-													skillTokens.map(function (skill, sIdx) {
-														return h(
+													h("h3", { className: "font-bold text-sm text-[#0f172a] m-0" }, job.get("role")),
+													job.get("period")
+														? h(
 															"span",
-															{
-																key: sIdx,
-																className:
-																	"inline-block bg-[#f8fbfc] border border-[#b7cbd6] px-2 py-0.5 text-[11px] font-semibold text-[#164b70] shadow-[1px_1px_0_#cad6de]",
-															},
-															skill,
-														);
-													}),
+															{ className: "text-xs font-semibold text-[#164b70] shrink-0" },
+															job.get("period"),
+														)
+														: null,
 												),
-											),
-										);
-									})
-									.toArray(),
-							),
-						)
-						: null,
+												job.get("company")
+													? h(
+														"p",
+														{ className: "text-xs font-medium text-[#475569] mt-0.5 italic" },
+														job.get("company"),
+													)
+													: null,
+												job.get("description")
+													? h(
+														"p",
+														{ className: "text-xs leading-relaxed text-[#334155] mt-1.5" },
+														job.get("description"),
+													)
+													: null,
+											);
+										})
+										.toArray(),
+								),
+							)
+							: null,
 
-					// Certifications (Renders only when real certifications exist)
-					certifications && certifications.size
-						? h(
-							"section",
-							{ className: "mb-6" },
-							h(
-								"div",
-								{
-									className:
-										"site-sidebar-card-header flex items-center justify-between",
-								},
-								h("span", null, "CERTIFICATIONS & CREDENTIALS"),
+						// 5. Education
+						education && education.size
+							? h(
+								"section",
+								{ className: "mb-6" },
 								h(
-									"span",
+									"h2",
 									{
 										className:
-											"text-[10px] font-sans font-normal opacity-80 select-none",
+											"text-xs font-bold text-[#0f172a] uppercase tracking-wider border-b border-[#0f172a] pb-1 mb-3",
 									},
-									"[" + certifications.size + " records]",
+									"Education",
 								),
-							),
-							h(
-								"div",
-								{ className: "mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3" },
-								certifications
-									.map(function (cert, idx) {
-										var badgeSrc = resolveAssetUrl(
-											getAsset,
-											cert.get("badge"),
-										);
-										return h(
-											"div",
-											{
-												key: idx,
-												className:
-													"site-card border border-[#9bb0be] bg-white p-3 shadow-[2px_2px_0_#cad6de] flex items-start gap-3",
-											},
-											badgeSrc
-												? h(
-													"div",
-													{
-														className:
-															"shrink-0 w-12 h-12 p-0.5 bg-[#f4f8fa] border border-[#b7cbd6] flex items-center justify-center",
-													},
-													h("img", {
-														src: badgeSrc,
-														alt: cert.get("name") || "",
-														className: "w-full h-full object-contain",
-													}),
-												)
-												: h(
-													"div",
-													{
-														className:
-															"shrink-0 w-10 h-10 bg-[#e4eef2] border border-[#7892a3] flex items-center justify-center text-[#164b70] font-bold text-xs select-none",
-													},
-													"★",
-												),
-											h(
+								h(
+									"div",
+									{ className: "space-y-3.5" },
+									education
+										.map(function (edu, idx) {
+											return h(
 												"div",
-												{ className: "min-w-0 flex-1 text-xs" },
+												{ key: idx, className: "site-resume-item break-inside-avoid" },
 												h(
 													"div",
 													{
 														className:
-															"flex items-baseline justify-between gap-2",
+															"flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5",
+													},
+													h("h3", { className: "font-bold text-sm text-[#0f172a] m-0" }, edu.get("degree")),
+													edu.get("period")
+														? h(
+															"span",
+															{ className: "text-xs font-semibold text-[#164b70] shrink-0" },
+															edu.get("period"),
+														)
+														: null,
+												),
+												edu.get("institution")
+													? h(
+														"p",
+														{ className: "text-xs font-medium text-[#475569] mt-0.5 italic" },
+														edu.get("institution"),
+													)
+													: null,
+												edu.get("details")
+													? h("p", { className: "text-xs text-[#64748b] mt-0.5" }, edu.get("details"))
+													: null,
+											);
+										})
+										.toArray(),
+								),
+							)
+							: null,
+
+						// 6. Certifications & Credentials
+						certifications && certifications.size
+							? h(
+								"section",
+								{ className: "mb-6" },
+								h(
+									"h2",
+									{
+										className:
+											"text-xs font-bold text-[#0f172a] uppercase tracking-wider border-b border-[#0f172a] pb-1 mb-3",
+									},
+									"Certifications & Credentials",
+								),
+								h(
+									"div",
+									{ className: "grid grid-cols-1 sm:grid-cols-2 gap-4" },
+									certifications
+										.map(function (cert, idx) {
+											var badgeSrc = resolveAssetUrl(getAsset, cert.get("badge"));
+											var credUrl = cert.get("credentialUrl");
+											return h(
+												"div",
+												{
+													key: idx,
+													className:
+														"site-card border border-[#9bb0be] bg-white p-0 shadow-[2px_2px_0_#cad6de] break-inside-avoid",
+												},
+												h(
+													"div",
+													{
+														className:
+															"border-b border-[#c6d7e0] bg-[#e4eef2] px-3 py-1.5 flex items-center justify-between gap-2 shadow-[inset_0_1px_0_#fff]",
 													},
 													h(
-														"h4",
+														"span",
 														{
 															className:
-																"font-bold text-[#164b70] text-xs leading-snug",
+																"font-bold text-xs text-[#164b70] uppercase tracking-tight leading-tight truncate",
 														},
 														cert.get("name") || "Untitled Credential",
 													),
 													cert.get("date")
 														? h(
 															"span",
-															{
-																className:
-																	"text-[11px] text-[#71828b] shrink-0",
-															},
+															{ className: "text-[10px] text-[#556b78] font-semibold shrink-0" },
 															cert.get("date"),
 														)
 														: null,
 												),
-												cert.get("issuer")
-													? h(
-														"p",
-														{
-															className:
-																"text-[11px] font-semibold text-[#536a75] mt-0.5",
-														},
-														cert.get("issuer"),
-													)
-													: null,
-												cert.get("skills")
-													? h(
-														"p",
-														{
-															className:
-																"text-[11px] text-[#71828b] mt-1",
-														},
-														h(
-															"span",
+												h(
+													"div",
+													{ className: "p-3 bg-[#f8fbfc] flex gap-3" },
+													badgeSrc
+														? h(
+															"div",
 															{
 																className:
-																	"font-semibold text-[#556b78]",
+																	"shrink-0 w-20 h-20 border border-[#b7cbd6] bg-white shadow-[inset_0_0_0_1px_#e2e8f0] flex items-center justify-center overflow-hidden",
 															},
-															"Skills: ",
-														),
-														cert.get("skills"),
-													)
-													: null,
-												cert.get("credentialUrl")
-													? h(
+															h("img", {
+																src: badgeSrc,
+																alt: cert.get("badgeAlt") || cert.get("name") || "",
+																className: "w-full h-full object-contain",
+															}),
+														)
+														: null,
+													h(
 														"div",
-														{
-															className:
-																"mt-2 pt-1 border-t border-dashed border-[#e1ebf0] flex items-center justify-between",
-														},
+														{ className: "min-w-0 flex-1 text-xs space-y-1" },
+														cert.get("issuer")
+															? h(
+																"div",
+																null,
+																h("span", { className: "font-bold text-[#164b70]" }, "Issuer: "),
+																h("span", { className: "text-[#3b4d57]" }, cert.get("issuer")),
+															)
+															: null,
 														cert.get("credentialId")
 															? h(
-																"span",
-																{
-																	className:
-																		"text-[10px] text-[#71828b]",
-																},
-																"ID: " +
-																cert.get("credentialId"),
+																"div",
+																null,
+																h("span", { className: "font-bold text-[#164b70]" }, "ID: "),
+																h(
+																	"span",
+																	{ className: "text-[#556b78] font-mono text-[11px]" },
+																	cert.get("credentialId"),
+																),
 															)
-															: h("span", null),
-														h(
-															"span",
-															{
-																className:
-																	"text-[11px] text-[#064f83] font-semibold underline",
-															},
-															"Verify Credential »",
-														),
-													)
-													: null,
-											),
-										);
-									})
-									.toArray(),
-							),
-						)
-						: null,
+															: null,
+														cert.get("skills")
+															? h(
+																"div",
+																null,
+																h("span", { className: "font-bold text-[#164b70]" }, "Skills: "),
+																h("span", { className: "text-[#3b4d57]" }, cert.get("skills")),
+															)
+															: null,
+														credUrl && credUrl !== "#"
+															? h(
+																"div",
+																{ className: "pt-1" },
+																h(
+																	"a",
+																	{
+																		href: credUrl,
+																		target: "_blank",
+																		rel: "noopener noreferrer",
+																		className: "site-button-2007 inline-block px-2.5 py-0.5 text-[11px]",
+																	},
+																	"Verify »",
+																),
+															)
+															: null,
+													),
+												),
+											);
+										})
+										.toArray(),
+								),
+							)
+							: null,
 
-					// Additional Notes
-					additionalNotes
-						? h(
-							"section",
-							{
-								className:
-									"mb-6 border border-[#b7cbd6] bg-[#f8fbfc] p-3 text-xs text-[#536a75] shadow-[inset_0_1px_0_#fff]",
-							},
-							h(
-								"p",
-								null,
-								h(
-									"span",
-									{
-										className:
-											"font-bold text-[#164b70] uppercase text-[11px] tracking-wider",
-									},
-									"AVAILABILITY & NOTES: ",
-								),
-								h(
-									"span",
-									{ className: "text-[#26343d] ml-1" },
-									additionalNotes,
-								),
-							),
-						)
-						: null,
+						// 7. Additional Notes
+						additionalNotes
+							? h(
+								"section",
+								{ className: "mt-6 pt-3 border-t border-[#e2e8f0] text-xs text-[#64748b]" },
+								h("span", { className: "font-semibold text-[#0f172a]" }, "Availability & Notes: "),
+								additionalNotes,
+							)
+							: null,
+					),
 
 					h(
 						"p",
@@ -2557,7 +2666,7 @@
 						)
 						: null,
 
-					// Quick links
+					// Quick links (with macOS dock icons matching index.njk)
 					h(
 						"h2",
 						{
@@ -2569,23 +2678,253 @@
 					links && links.size
 						? h(
 							"div",
-							{ className: "mt-3 flex flex-wrap gap-x-3 gap-y-1" },
+							{ className: "mt-3 flex flex-wrap gap-x-4 gap-y-2" },
 							links
 								.map(function (link, idx) {
+									var lUrl = link.get("url") || "#";
+									var lLabel = link.get("label") || "Link";
+									var lIcon = resolveShortcutIcon(lUrl, lLabel, link.get("icon"));
 									return h(
 										"a",
 										{
 											key: idx,
 											className:
-												"text-[#064f83] underline hover:text-[#c0392b]",
-											href: link.get("url") || "#",
+												"flex items-center gap-1.5 text-[#064f83] underline hover:text-[#c0392b]",
+											href: lUrl,
+											target: lUrl.indexOf("http") === 0 ? "_blank" : undefined,
+											rel: lUrl.indexOf("http") === 0 ? "noopener noreferrer" : undefined,
 										},
-										link.get("label"),
+										h("img", {
+											className:
+												"site-macos-icon h-4 w-4 shrink-0 rounded-[3.5px] shadow-[0_1px_2px_rgba(0,0,0,0.25)]",
+											src: "/assets/icons/macos-" + lIcon + ".png",
+											alt: lLabel + " icon",
+											width: 16,
+											height: 16,
+										}),
+										h("span", null, lLabel),
 									);
 								})
 								.toArray(),
 						)
 						: null,
+
+					// Featured portfolio
+					h(
+						"h2",
+						{
+							className:
+								"mt-6 border-b border-[#b7cbd6] pb-1 text-lg font-bold text-[#164b70]",
+						},
+						"Featured portfolio",
+					),
+					h(
+						"div",
+						{ className: "mt-3 space-y-3" },
+						h(
+							"div",
+							{ className: "border border-[#b7cbd6] bg-[#f4f8fa] px-4 py-3 text-xs text-[#485b66]" },
+							h("p", { className: "font-bold text-[#164b70]" }, "Featured Portfolio Projects"),
+							h("p", { className: "mt-1" }, "Featured portfolio projects appear here dynamically from the Portfolio collection."),
+						),
+					),
+
+					// Featured blog posts
+					h(
+						"h2",
+						{
+							className:
+								"mt-6 border-b border-[#b7cbd6] pb-1 text-lg font-bold text-[#164b70]",
+						},
+						"Featured blog posts",
+					),
+					h(
+						"div",
+						{ className: "mt-3 space-y-3" },
+						[
+							{
+								title: "How to Update BIOS on GIGABYTE B560M DS3H AC",
+								desc: "A step-by-step guide to updating the BIOS on the GIGABYTE B560M DS3H AC (Rev. 1.x).",
+								author: "Amitendu Bikash Dhusiya",
+								image: "/images/how-to-update-bios-on-gigabyte-b560m.jpg",
+								url: "/blog/2026-11-10-how-to-update-bios-on-gigabyte-b560m-ds3h-ac/",
+							},
+							{
+								title: "First Year Runner Up",
+								desc: "Secured Runner-Up position in the Single Coding Competition at Spark Quest 3.0.",
+								author: "Amitendu Bikash Dhusiya",
+								image: "/images/2026-10-15-blog-first-year-runner-up-4.webp",
+								url: "/blog/2026-05-10-first-year-runner-up/",
+							},
+						].map(function (bp, bpIdx) {
+							return h(
+								"article",
+								{ key: bpIdx, className: "site-card border border-[#b7cbd6] bg-[#f4f8fa] p-0" },
+								h(
+									"a",
+									{ className: "site-card-link block p-3 text-inherit no-underline", href: bp.url },
+									h(
+										"div",
+										{ className: "site-card-row flex items-center justify-between gap-4" },
+										h(
+											"div",
+											{ className: "min-w-0" },
+											h("h3", { className: "font-bold text-[#164b70]" }, bp.title),
+											h("p", { className: "mt-1" }, bp.desc),
+											h("p", { className: "mt-2 text-xs text-[#485b66]" }, "by " + bp.author),
+										),
+										h("img", {
+											className: "site-card-image h-20 w-24 max-w-full shrink-0 object-cover",
+											src: bp.image,
+											alt: bp.title,
+											width: 96,
+											height: 80,
+										}),
+									),
+								),
+							);
+						}),
+					),
+
+					// Currently Enjoying
+					h(
+						"div",
+						{ className: "mt-6 flex items-baseline justify-between border-b border-[#b7cbd6] pb-1" },
+						h("h2", { className: "text-lg font-bold text-[#164b70]" }, "Currently Enjoying"),
+						h(
+							"div",
+							{ className: "text-xs space-x-2" },
+							h("a", { className: "text-[#064f83] underline hover:text-[#c0392b]", href: "/about/games/" }, "games »"),
+							h("span", { className: "text-[#8aa2af]" }, "|"),
+							h("a", { className: "text-[#064f83] underline hover:text-[#c0392b]", href: "/about/books/" }, "books »"),
+						),
+					),
+					h(
+						"div",
+						{ className: "mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3" },
+						h(
+							"article",
+							{ className: "site-card border border-[#b7cbd6] bg-[#f4f8fa] p-0 flex flex-col overflow-hidden" },
+							h(
+								"div",
+								{
+									className:
+										"border-b border-[#c6d7e0] bg-[#e4eef2] px-2.5 py-1 font-bold text-[#164b70] text-xs flex justify-between items-center shadow-[inset_0_1px_0_#fff]",
+								},
+								h("span", null, "Games I play"),
+								h("span", { className: "text-[10px] text-[#556b78] font-normal" }, "Ongoing"),
+							),
+							h(
+								"div",
+								{ className: "p-2.5 text-center flex flex-col items-center flex-1" },
+								h("img", {
+									className:
+										"my-1 h-20 w-20 sm:h-24 sm:w-24 object-contain border border-[#7892a3] bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.12)]",
+									src: "/images/2026-10-15-games-genshin-impact.webp",
+									alt: "Genshin Impact",
+								}),
+								h(
+									"h3",
+									{ className: "font-bold text-[#164b70] text-sm mt-1 leading-tight tracking-tight uppercase" },
+									h("a", { className: "text-[#164b70] underline hover:text-[#c0392b]", href: "/about/games/" }, "Genshin Impact"),
+								),
+								h("p", { className: "text-[11px] text-[#556b78] mt-0.5" }, "PC"),
+							),
+						),
+						h(
+							"article",
+							{ className: "site-card border border-[#b7cbd6] bg-[#f4f8fa] p-0 flex flex-col overflow-hidden" },
+							h(
+								"div",
+								{
+									className:
+										"border-b border-[#c6d7e0] bg-[#e4eef2] px-2.5 py-1 font-bold text-[#164b70] text-xs flex justify-between items-center shadow-[inset_0_1px_0_#fff]",
+								},
+								h("span", null, "Book I am reading"),
+								h("span", { className: "text-[10px] text-[#556b78] font-normal" }, "Reading"),
+							),
+							h(
+								"div",
+								{ className: "p-2.5 text-center flex flex-col items-center flex-1" },
+								h("img", {
+									className:
+										"my-1 h-24 w-16 sm:h-28 sm:w-20 object-contain border border-[#7892a3] bg-white p-0.5 shadow-[0_1px_2px_rgba(0,0,0,0.12)]",
+									src: "/images/2026-10-15-books-mysql-crash-course.webp",
+									alt: "MySQL Crash Course",
+								}),
+								h(
+									"h3",
+									{ className: "font-bold text-[#164b70] text-sm mt-1 leading-tight tracking-tight uppercase" },
+									h("a", { className: "text-[#164b70] underline hover:text-[#c0392b]", href: "/about/books/" }, "MySQL Crash Course"),
+								),
+								h("p", { className: "text-[11px] text-[#556b78] mt-0.5" }, "by Rick Silva"),
+							),
+						),
+					),
+
+					// Movies & Shows
+					h(
+						"div",
+						{ className: "mt-6 flex items-baseline justify-between border-b border-[#b7cbd6] pb-1" },
+						h("h2", { className: "text-lg font-bold text-[#164b70]" }, "Movies & Shows"),
+						h("a", { className: "text-xs text-[#064f83] underline hover:text-[#c0392b]", href: "/about/movies/" }, "View all »"),
+					),
+					h(
+						"div",
+						{ className: "mt-3 space-y-3" },
+						h(
+							"article",
+							{ className: "site-card border border-[#b7cbd6] bg-[#f4f8fa] p-3" },
+							h(
+								"div",
+								{ className: "flex items-start gap-3" },
+								h("img", {
+									className: "h-20 w-14 shrink-0 object-cover border border-[#7892a3]",
+									src: "/images/2026-10-15-movies-interstellar.webp",
+									alt: "Interstellar",
+								}),
+								h(
+									"div",
+									{ className: "min-w-0 flex-1" },
+									h("p", { className: "text-xs text-[#485b66]" }, "Movie / Show: Watched"),
+									h(
+										"h3",
+										{ className: "font-bold text-[#164b70] text-sm mt-0.5" },
+										h("a", { className: "text-[#064f83] underline hover:text-[#c0392b]", href: "/about/movies/" }, "Interstellar"),
+									),
+									h("p", { className: "text-xs text-[#556b78] mt-0.5" }, "Directed by Christopher Nolan"),
+									h("p", { className: "text-xs text-[#c0392b] font-bold mt-1" }, "Rating: 5"),
+								),
+							),
+						),
+					),
+
+					// Software & Tools
+					h(
+						"div",
+						{ className: "mt-6 flex items-baseline justify-between border-b border-[#b7cbd6] pb-1" },
+						h("h2", { className: "text-lg font-bold text-[#164b70]" }, "Software & Tools"),
+						h("a", { className: "text-xs text-[#064f83] underline hover:text-[#c0392b]", href: "/about/software/" }, "View all »"),
+					),
+					h(
+						"div",
+						{ className: "mt-3 site-software-grid" },
+						[
+							{ name: "Visual Studio Code", icon: "/images/2026-10-15-software-visual-studio-code.webp" },
+							{ name: "Zed", icon: "/images/2026-10-16-software-zed.webp" },
+							{ name: "Antigravity", icon: "/images/2026-10-16-software-antigravity.webp" },
+							{ name: "Git", icon: "/images/2026-10-16-software-git.webp" },
+							{ name: "Rust Desk", icon: "/images/2026-10-16-software-rust-desk.webp" },
+							{ name: "GitHub", icon: "/images/2026-10-16-software-github.webp" },
+						].map(function (sw, sIdx) {
+							return h(
+								"div",
+								{ key: sIdx, className: "flex items-center gap-2.5 min-w-0" },
+								h("img", { src: sw.icon, alt: sw.name + " icon", className: "w-5 h-5 object-contain shrink-0" }),
+								h("span", { className: "text-[#064f83] underline text-[14px] leading-snug truncate" }, sw.name),
+							);
+						}),
+					),
 
 					// Skills
 					h(
@@ -2703,6 +3042,34 @@
 							}),
 						),
 					),
+
+					// Recent updates
+					h(
+						"h2",
+						{
+							className:
+								"mt-6 border-b border-[#b7cbd6] pb-1 text-lg font-bold text-[#164b70]",
+						},
+						"Recent updates",
+					),
+					h(
+						"ul",
+						{ className: "mt-3 space-y-1 text-xs" },
+						h(
+							"li",
+							null,
+							h("span", { className: "text-[#485b66]" }, "Nov 10, 2026"),
+							" — New blog post: ",
+							h("a", { className: "text-[#064f83] underline hover:text-[#c0392b]", href: "/blog/2026-11-10-how-to-update-bios-on-gigabyte-b560m-ds3h-ac/" }, "How to Update BIOS on GIGABYTE B560M DS3H AC"),
+						),
+						h(
+							"li",
+							null,
+							h("span", { className: "text-[#485b66]" }, "May 27, 2026"),
+							" — New blog post: ",
+							h("a", { className: "text-[#064f83] underline hover:text-[#c0392b]", href: "/blog/2026-05-27-bootcamp-of-sap/" }, "Bootcamp of SAP"),
+						),
+					),
 				);
 
 				var rawHeaderBanner = entry.getIn(["data", "headerBanner"]);
@@ -2713,7 +3080,7 @@
 
 				return renderFullSiteShell(
 					"WELCOME TO MY HOMEPAGE",
-					"Home",
+					"Amitendu Bikash Dhusiya",
 					homeContent,
 					"home",
 					null,
@@ -2793,7 +3160,7 @@
 					"div",
 					{
 						className:
-							"site-subnav-links grid grid-cols-3 gap-1 sm:flex sm:flex-nowrap sm:items-center sm:justify-center sm:gap-1.5 text-[12px] sm:text-[13px]",
+							"site-subnav-links grid grid-cols-4 gap-1 sm:flex sm:flex-nowrap sm:items-center sm:justify-center sm:gap-1.5 text-[12px] sm:text-[13px]",
 					},
 					children,
 				),
@@ -2911,147 +3278,196 @@
 				var items = rawItems && rawItems.toJS ? rawItems.toJS() : [];
 				var getAsset = this.props.getAsset;
 
-				var itemsListElements;
-				if (!items || items.length === 0) {
-					itemsListElements = h(
-						"div",
-						{
-							className:
-								"border border-[#b7cbd6] bg-[#f4f8fa] px-4 py-3 text-xs text-[#71828b]",
-						},
-						"No books added yet. Books added via this form will appear here.",
-					);
-				} else {
-					itemsListElements = h(
-						"div",
-						{ className: "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4" },
-						items.map(function (book, idx) {
-							var coverSrc = resolveAssetUrl(getAsset, book.image);
-							var statusLabel = "Plan";
-							var statusBg = "bg-[#556b78]";
-							if (book.status === "currently-reading") {
-								statusLabel = "Reading";
-								statusBg = "bg-[#164b70]";
-							} else if (book.status === "read") {
-								statusLabel = "Finished";
-								statusBg = "bg-[#2e7d32]";
-							}
+				var readingBooks = items.filter(function (b) {
+					return b && (b.status === "currently-reading" || b.status === "reading");
+				});
+				var readBooks = items.filter(function (b) {
+					return b && (b.status === "read" || b.status === "completed" || b.status === "finished");
+				});
+				var toReadBooks = items.filter(function (b) {
+					return b && (!b.status || b.status === "to-read" || b.status === "plan-to-read" || b.status === "wishlist");
+				});
 
-							return h(
+				function renderBookCard(book, idx) {
+					var coverSrc = resolveAssetUrl(getAsset, book.image);
+					var statusLabel = "Plan";
+					var statusBg = "bg-[#556b78]";
+					if (book.status === "currently-reading" || book.status === "reading") {
+						statusLabel = "Reading";
+						statusBg = "bg-[#164b70]";
+					} else if (book.status === "read" || book.status === "completed" || book.status === "finished") {
+						statusLabel = "Finished";
+						statusBg = "bg-[#2e7d32]";
+					}
+
+					return h(
+						"article",
+						{
+							key: idx,
+							className:
+								"site-card border border-[#9bb0be] bg-white p-2.5 flex flex-col justify-between shadow-[2px_2px_0_#cad6de]",
+						},
+						h(
+							"div",
+							{ className: "flex flex-col h-full" },
+							h(
 								"div",
 								{
-									key: idx,
 									className:
-										"site-card border border-[#9bb0be] bg-white p-2.5 flex flex-col justify-between shadow-[2px_2px_0_#cad6de]",
+										"relative w-full aspect-2/3 overflow-hidden bg-[#e4eef2] border border-[#7892a3] p-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)] flex items-center justify-center",
 								},
-								h(
-									"div",
-									{ className: "flex flex-col h-full" },
-									// Cover Frame
-									h(
+								coverSrc
+									? h("img", {
+										src: coverSrc,
+										alt: book.imageAlt || book.title || "",
+										className: "w-full h-auto max-h-full object-contain block mx-auto drop-shadow-[0_2px_4px_rgba(0,0,0,0.12)]",
+									})
+									: h(
 										"div",
 										{
 											className:
-												"relative w-full aspect-[2/3] overflow-hidden bg-[#e4eef2] border border-[#7892a3] p-1.5 bg-white shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)] flex items-center justify-center",
+												"w-full h-full flex flex-col items-center justify-center text-center p-2 bg-[#dce9ef]",
 										},
-										coverSrc
-											? h("img", {
-												src: coverSrc,
-												alt: book.title || "",
-												className: "w-full h-auto max-h-full object-contain block mx-auto drop-shadow-[0_2px_4px_rgba(0,0,0,0.12)]",
-											})
-											: h(
-												"div",
-												{
-													className:
-														"w-full h-full flex flex-col items-center justify-center text-center p-2 bg-[#dce9ef]",
-												},
-												h(
-													"span",
-													{
-														className:
-															"text-xs font-bold text-[#164b70] uppercase",
-													},
-													"BOOK",
-												),
-											),
 										h(
-											"div",
+											"span",
 											{
 												className:
-													"absolute top-1.5 right-1.5 shadow-[1px_1px_2px_rgba(0,0,0,0.3)]",
+													"text-xs font-bold text-[#164b70] uppercase",
 											},
-											h(
-												"span",
-												{
-													className:
-														"inline-block text-white text-[9px] font-bold px-1.5 py-0.5 tracking-wider uppercase " +
-														statusBg,
-												},
-												statusLabel,
-											),
+											"BOOK",
+										),
+										h(
+											"span",
+											{ className: "text-[10px] text-[#556b78] mt-1 line-clamp-2" },
+											book.title || "",
 										),
 									),
-									// Meta
+								h(
+									"div",
+									{
+										className:
+											"absolute top-1.5 right-1.5 shadow-[1px_1px_2px_rgba(0,0,0,0.3)]",
+									},
 									h(
-										"div",
-										{ className: "mt-2.5 flex-1 flex flex-col justify-between" },
-										h(
-											"div",
-											null,
-											h(
-												"span",
-												{
-													className:
-														"text-[10px] font-bold text-[#71828b] block select-none",
-												},
-												"#" + (idx + 1),
-											),
-											h(
-												"h3",
-												{
-													className:
-														"font-bold text-xs text-[#164b70] tracking-tight uppercase leading-snug line-clamp-2 min-h-[2rem] flex items-start mt-0.5",
-												},
-												book.title || "Untitled Book",
-											),
-											h(
-												"p",
-												{
-													className:
-														"text-[11px] text-[#556b78] line-clamp-1 min-h-[1.1rem] flex items-center mt-0.5",
-												},
-												book.author ? "by " + book.author : "",
-											),
-										),
-										h(
-											"div",
-											{
-												className:
-													"mt-2 pt-1.5 border-t border-dashed border-[#d8e5ec] flex items-center justify-between text-[11px]",
-											},
-											book.rating
-												? h(
-													"span",
-													{
-														className: "text-[#c0392b] font-bold text-[10px]",
-													},
-													"★ " + book.rating,
-												)
-												: h("span", null),
-											h(
-												"span",
-												{
-													className:
-														"text-[#064f83] font-semibold text-[10px]",
-												},
-												"Details »",
-											),
-										),
+										"span",
+										{
+											className:
+												"inline-block text-white text-[9px] font-bold px-1.5 py-0.5 tracking-wider uppercase " +
+												statusBg,
+										},
+										statusLabel,
 									),
 								),
-							);
-						}),
+							),
+							h(
+								"div",
+								{ className: "mt-2.5 flex-1 flex flex-col justify-between" },
+								h(
+									"div",
+									null,
+									h(
+										"span",
+										{
+											className:
+												"text-[10px] font-bold text-[#485b66] block select-none",
+										},
+										"#" + (idx + 1),
+									),
+									h(
+										"h3",
+										{
+											className:
+												"font-bold text-xs text-[#164b70] tracking-tight uppercase leading-snug line-clamp-2 min-h-8 flex items-start mt-0.5",
+										},
+										book.title || "Untitled Book",
+									),
+									h(
+										"p",
+										{
+											className:
+												"text-[11px] text-[#556b78] line-clamp-1 min-h-[1.1rem] flex items-center mt-0.5",
+										},
+										book.author ? "by " + book.author : "",
+									),
+									book.progress
+										? h(
+											"div",
+											{ className: "mt-1" },
+											h(
+												"span",
+												{
+													className:
+														"inline-flex items-center bg-[#eaf2f6] border border-[#b7cbd6] text-[#164b70] text-[10px] px-1.5 py-0.2 rounded font-semibold truncate max-w-full",
+												},
+												book.progress,
+											),
+										)
+										: null,
+								),
+								h(
+									"div",
+									{
+										className:
+											"mt-2 pt-1.5 border-t border-dashed border-[#d8e5ec] flex items-center justify-between text-[11px]",
+									},
+									book.rating
+										? h(
+											"span",
+											{
+												className: "text-[#c0392b] font-bold text-[10px]",
+											},
+											formatRatingStars(book.rating),
+										)
+										: h("span", null),
+									h(
+										"span",
+										{
+											className:
+												"text-[#064f83] font-semibold underline text-[10px]",
+										},
+										"Details »",
+									),
+								),
+							),
+						),
+					);
+				}
+
+				function renderBookSection(titleText, colorHex, badgeBgHex, list, emptyMsg) {
+					return h(
+						"section",
+						{ className: "mt-4 mb-10" },
+						h(
+							"div",
+							{
+								className: "pb-1.5 mb-4 flex items-center justify-between gap-2",
+								style: { borderBottom: "2px solid " + colorHex },
+							},
+							h(
+								"h3",
+								{
+									className: "text-base font-bold uppercase tracking-wide m-0",
+									style: { color: colorHex },
+								},
+								titleText,
+							),
+							h(
+								"span",
+								{
+									className:
+										"font-bold text-xs text-white px-2.5 py-0.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.25)]",
+									style: { background: badgeBgHex },
+								},
+								list.length + " Books",
+							),
+						),
+						list.length > 0
+							? h(
+								"div",
+								{ className: "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4" },
+								list.map(renderBookCard),
+							)
+							: h("p", { className: "text-xs italic text-[#485b66]" }, emptyMsg),
 					);
 				}
 
@@ -3074,10 +3490,35 @@
 							intro,
 						)
 						: null,
-					h("div", { className: "mt-6" }, itemsListElements),
+					h(
+						"div",
+						{
+							className:
+								"mt-4 mb-6 flex flex-wrap items-center justify-between gap-2 text-xs select-none border-y border-[#b7cbd6] py-2 bg-[#f4f8fa]",
+						},
+						h(
+							"div",
+							{ className: "flex items-center gap-2 sm:gap-3 flex-wrap" },
+							h("span", { className: "font-bold text-[#164b70]" }, "All (" + items.length + ")"),
+							h("span", { className: "text-[#b7cbd6]" }, "|"),
+							h("span", { className: "text-[#064f83] underline" }, "Currently Reading (" + readingBooks.length + ")"),
+							h("span", { className: "text-[#b7cbd6]" }, "|"),
+							h("span", { className: "text-[#064f83] underline" }, "Finished (" + readBooks.length + ")"),
+							h("span", { className: "text-[#b7cbd6]" }, "|"),
+							h("span", { className: "text-[#064f83] underline" }, "Plan to Read (" + toReadBooks.length + ")"),
+						),
+						h(
+							"span",
+							{ className: "text-[11px] text-[#556b78] font-medium" },
+							"Showing " + items.length + " of " + items.length + " books",
+						),
+					),
+					renderBookSection("Currently Reading", "#164b70", "#164b70", readingBooks, "No books marked as currently reading right now."),
+					renderBookSection("Finished & Completed", "#2e7d32", "#2e7d32", readBooks, "No finished books recorded yet."),
+					renderBookSection("Plan to Read (Reading Queue)", "#556b78", "#556b78", toReadBooks, "No upcoming books in the reading queue."),
 					h(
 						"p",
-						{ className: "mt-6" },
+						{ className: "mt-8" },
 						h(
 							"a",
 							{
@@ -3147,11 +3588,19 @@
 				} else {
 					moviesElements = moviesList.map(function (movie, idx) {
 						var posterSrc = resolveAssetUrl(getAsset, movie.image);
-						var statusLabel = "Plan to Watch";
+						var statusLabel = "Completed / Watched";
+						var badgeText = "PLAN TO WATCH";
+						var badgeClass = "text-[11px] font-bold text-[#556b78]";
 						if (movie.status === "currently-watching") {
-							statusLabel = "Watching Now";
+							statusLabel = "Currently Watching";
+							badgeText = "WATCHING NOW";
+							badgeClass = "inline-block bg-[#164b70] text-white text-[10px] font-bold px-1.5 py-0.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.3)]";
 						} else if (movie.status === "watched") {
-							statusLabel = "Watched";
+							statusLabel = "Completed / Watched";
+							badgeText = "WATCHED";
+							badgeClass = "text-[11px] font-bold text-[#2e7d32]";
+						} else {
+							statusLabel = "Plan to Watch";
 						}
 
 						return h(
@@ -3170,12 +3619,12 @@
 								},
 								h(
 									"div",
-									{ className: "flex items-baseline gap-1.5" },
+									{ className: "flex items-baseline gap-1.5 text-sm" },
 									h(
 										"span",
 										{
 											className:
-												"text-xs font-bold text-[#556b78] select-none",
+												"text-sm font-bold text-[#556b78] select-none",
 										},
 										"#" + (idx + 1),
 									),
@@ -3185,13 +3634,24 @@
 											className:
 												"font-bold text-sm text-[#164b70] tracking-tight uppercase leading-none m-0 inline",
 										},
-										movie.title || "Untitled Movie",
+										movie.link
+											? h(
+												"a",
+												{
+													className: "text-[#164b70] underline hover:text-[#c0392b]",
+													href: movie.link,
+													target: "_blank",
+													rel: "noopener noreferrer",
+												},
+												movie.title || "Untitled Movie",
+											)
+											: (movie.title || "Untitled Movie"),
 									),
 									movie.director
 										? h(
 											"span",
 											{
-												className: "text-xs text-[#556b78] font-normal",
+												className: "text-sm text-[#556b78] font-normal",
 											},
 											"(" + movie.director + ")",
 										)
@@ -3200,16 +3660,7 @@
 								h(
 									"div",
 									null,
-									h(
-										"span",
-										{
-											className:
-												movie.status === "currently-watching"
-													? "inline-block bg-[#164b70] text-white text-[10px] font-bold px-1.5 py-0.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.3)]"
-													: "text-[11px] font-bold text-[#164b70]",
-										},
-										statusLabel,
-									),
+									h("span", { className: badgeClass }, badgeText),
 								),
 							),
 							// Body
@@ -3232,7 +3683,7 @@
 											},
 											h("img", {
 												src: posterSrc,
-												alt: movie.title || "",
+												alt: movie.imageAlt || movie.title || "",
 											}),
 										)
 										: h(
@@ -3309,7 +3760,7 @@
 														{
 															className: "py-1 text-[#c0392b] font-bold",
 														},
-														movie.rating,
+														formatRatingStars(movie.rating) + " (" + movie.rating + "/5)",
 													),
 												)
 												: null,
@@ -3390,10 +3841,16 @@
 					showsElements = showsList.map(function (show, idx) {
 						var posterSrc = resolveAssetUrl(getAsset, show.image);
 						var statusLabel = "Plan to Watch";
+						var badgeText = "PLAN TO WATCH";
+						var badgeClass = "text-[11px] font-bold text-[#556b78]";
 						if (show.status === "currently-watching") {
-							statusLabel = "Watching Now";
+							statusLabel = "Currently Watching";
+							badgeText = "WATCHING NOW";
+							badgeClass = "inline-block bg-[#164b70] text-white text-[10px] font-bold px-1.5 py-0.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.3)]";
 						} else if (show.status === "watched") {
 							statusLabel = "Completed";
+							badgeText = "COMPLETED";
+							badgeClass = "text-[11px] font-bold text-[#2e7d32]";
 						}
 
 						return h(
@@ -3412,12 +3869,12 @@
 								},
 								h(
 									"div",
-									{ className: "flex items-baseline gap-1.5" },
+									{ className: "flex items-baseline gap-1.5 text-sm" },
 									h(
 										"span",
 										{
 											className:
-												"text-xs font-bold text-[#556b78] select-none",
+												"text-sm font-bold text-[#556b78] select-none",
 										},
 										"#" + (idx + 1),
 									),
@@ -3427,13 +3884,24 @@
 											className:
 												"font-bold text-sm text-[#164b70] tracking-tight uppercase leading-none m-0 inline",
 										},
-										show.title || "Untitled Show",
+										show.link
+											? h(
+												"a",
+												{
+													className: "text-[#164b70] underline hover:text-[#c0392b]",
+													href: show.link,
+													target: "_blank",
+													rel: "noopener noreferrer",
+												},
+												show.title || "Untitled Show",
+											)
+											: (show.title || "Untitled Show"),
 									),
 									show.creator
 										? h(
 											"span",
 											{
-												className: "text-xs text-[#556b78] font-normal",
+												className: "text-sm text-[#556b78] font-normal",
 											},
 											"(" + show.creator + ")",
 										)
@@ -3442,16 +3910,7 @@
 								h(
 									"div",
 									null,
-									h(
-										"span",
-										{
-											className:
-												show.status === "currently-watching"
-													? "inline-block bg-[#164b70] text-white text-[10px] font-bold px-1.5 py-0.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.3)]"
-													: "text-[11px] font-bold text-[#164b70]",
-										},
-										statusLabel,
-									),
+									h("span", { className: badgeClass }, badgeText),
 								),
 							),
 							// Body
@@ -3474,7 +3933,7 @@
 											},
 											h("img", {
 												src: posterSrc,
-												alt: show.title || "",
+												alt: show.imageAlt || show.title || "",
 											}),
 										)
 										: h(
@@ -3573,7 +4032,7 @@
 														{
 															className: "py-1 text-[#c0392b] font-bold",
 														},
-														show.rating,
+														formatRatingStars(show.rating) + " (" + show.rating + "/5)",
 													),
 												)
 												: null,
@@ -3670,7 +4129,7 @@
 							},
 							"Movies / Cinema",
 						),
-						h("div", { className: "mt-3 space-y-3" }, moviesElements),
+						h("div", { className: "mt-3 space-y-4" }, moviesElements),
 					),
 					h(
 						"div",
@@ -3683,7 +4142,7 @@
 							},
 							"TV Shows & Series",
 						),
-						h("div", { className: "mt-3 space-y-3" }, showsElements),
+						h("div", { className: "mt-3 space-y-4" }, showsElements),
 					),
 					h(
 						"p",
@@ -3722,11 +4181,13 @@
 		var AboutGamesPreview = createClass({
 			render: function () {
 				var entry = this.props.entry;
-				var heading = entry.getIn(["data", "heading"]) || "Games";
+				var heading = entry.getIn(["data", "heading"]) || "Gaming Timeline";
 				var intro = entry.getIn(["data", "intro"]) || "";
 				var rawItems = entry.getIn(["data", "items"]);
 				var items = rawItems && rawItems.toJS ? rawItems.toJS() : [];
 				var getAsset = this.props.getAsset;
+				var totalGames = items.length;
+				var reversedItems = items.slice().reverse();
 
 				var itemsListElements;
 				if (!items || items.length === 0) {
@@ -3734,234 +4195,165 @@
 						"div",
 						{
 							className:
-								"border border-[#b7cbd6] bg-[#f4f8fa] px-4 py-3 text-xs text-[#71828b]",
+								"border border-[#b7cbd6] bg-[#f4f8fa] px-4 py-3 text-xs text-[#485b66]",
 						},
-						"No games added yet. Games added via this form will appear here.",
+						"No games added yet. Games added via the admin panel will appear here.",
 					);
 				} else {
-					itemsListElements = items.map(function (game, idx) {
+					itemsListElements = reversedItems.map(function (game, idx) {
+						var milestoneNum = totalGames - idx;
 						var coverSrc = resolveAssetUrl(getAsset, game.image || game.icon);
+						var coverAlt = game.imageAlt || game.iconAlt || game.name || "Game cover";
+
+						var statusBadge;
+						if (game.playingRightNow || game.status === "Playing right now") {
+							statusBadge = h(
+								"span",
+								{
+									className:
+										"inline-flex items-center gap-1 bg-[#164b70] text-white text-[10px] font-bold px-2 py-0.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.3)]",
+								},
+								h("span", { className: "w-1.5 h-1.5 rounded-full bg-[#22c55e] inline-block animate-pulse" }),
+								h("span", null, "PLAYING RIGHT NOW"),
+							);
+						} else if (game.status === "completed") {
+							statusBadge = h("span", { className: "inline-block bg-[#2e7d32] text-white text-[10px] font-bold px-1.5 py-0.5 uppercase tracking-wide" }, "COMPLETED");
+						} else if (game.status === "on-hold") {
+							statusBadge = h("span", { className: "inline-block bg-[#d97706] text-white text-[10px] font-bold px-1.5 py-0.5 uppercase tracking-wide" }, "ON HOLD");
+						} else if (game.status === "backlog") {
+							statusBadge = h("span", { className: "inline-block bg-[#4f46e5] text-white text-[10px] font-bold px-1.5 py-0.5 uppercase tracking-wide" }, "BACKLOG");
+						} else if (game.status === "dropped") {
+							statusBadge = h("span", { className: "text-[11px] font-bold text-[#485b66] uppercase" }, "DROPPED");
+						} else if (game.status) {
+							statusBadge = h("span", { className: "text-[11px] font-bold text-[#556b78] uppercase" }, String(game.status).replace(/-/g, " "));
+						} else {
+							statusBadge = null;
+						}
 
 						return h(
 							"div",
-							{
-								key: idx,
-								className:
-									"site-card border border-[#9bb0be] bg-white p-0 shadow-[2px_2px_0_#cad6de]",
-							},
-							// 2005 Window Header
+							{ key: idx, className: "relative timeline-item" },
 							h(
 								"div",
 								{
 									className:
-										"border-b border-[#c6d7e0] bg-[#e4eef2] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shadow-[inset_0_1px_0_#fff]",
+										"absolute -left-7 sm:-left-9 top-2.5 flex items-center justify-center w-6 sm:w-7 h-6 sm:h-7 rounded-full border-2 " +
+										(milestoneNum === 1
+											? "border-[#2e7d32] bg-[#e8f5e9] text-[#1b5e20]"
+											: "border-[#164b70] bg-[#f0f6f9] text-[#164b70]") +
+										" shadow-[0_1px_3px_rgba(0,0,0,0.18)] select-none",
 								},
-								h(
-									"div",
-									{ className: "flex items-baseline gap-1.5" },
-									h(
-										"span",
-										{
-											className:
-												"text-xs font-bold text-[#556b78] select-none",
-										},
-										"#" + (idx + 1),
-									),
-									h(
-										"h3",
-										{
-											className:
-												"font-bold text-sm text-[#164b70] tracking-tight uppercase leading-none m-0 inline",
-										},
-										game.name || "Untitled Game",
-									),
-									game.publisher
-										? h(
-											"span",
-											{
-												className: "text-xs text-[#556b78] font-normal",
-											},
-											"(" + game.publisher + ")",
-										)
-										: game.platform
-											? h(
-												"span",
-												{
-													className: "text-xs text-[#556b78] font-normal",
-												},
-												"(" + game.platform + ")",
-											)
-											: null,
-								),
-								h(
-									"div",
-									null,
-									game.playingRightNow || game.status === "Playing right now"
-										? h(
-											"span",
-											{
-												className:
-													"inline-block bg-[#164b70] text-white text-[10px] font-bold px-1.5 py-0.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.3)]",
-											},
-											"PLAYING RIGHT NOW",
-										)
-										: game.status
-											? h(
-												"span",
-												{
-													className: "text-[11px] font-bold text-[#556b78]",
-												},
-												game.status,
-											)
-											: null,
-								),
+								h("span", { className: "font-bold text-[10px] sm:text-[11px] leading-none" }, String(milestoneNum)),
 							),
-							// Body
 							h(
-								"div",
+								"article",
 								{
-									className: "site-listing-body p-3 bg-[#f8fbfc]",
+									className:
+										"site-card border border-[#9bb0be] bg-white p-0 shadow-[2px_2px_0_#cad6de]",
 								},
-								// Box art / icon
 								h(
 									"div",
 									{
-										className: "site-listing-image-col",
+										className:
+											"border-b border-[#c6d7e0] bg-[#e4eef2] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shadow-[inset_0_1px_0_#fff]",
 									},
-									coverSrc
-										? h(
-											"div",
+									h(
+										"div",
+										{ className: "flex items-baseline gap-2 text-sm min-w-0" },
+										h(
+											"h3",
 											{
-												className: "site-listing-frame",
+												className:
+													"font-bold text-sm text-[#164b70] tracking-tight uppercase leading-none m-0 truncate",
 											},
-											h("img", {
-												src: coverSrc,
-												alt: game.name || "",
-											}),
-										)
-										: h(
-											"div",
-											{
-												className: "site-listing-placeholder",
-											},
-											"GAME",
+											game.link
+												? h("a", { className: "text-[#164b70] underline hover:text-[#c0392b]", href: game.link, target: "_blank", rel: "noopener noreferrer" }, game.name || "Untitled Game")
+												: (game.name || "Untitled Game"),
 										),
+										game.publisher
+											? h("span", { className: "text-xs text-[#556b78] font-normal truncate hidden sm:inline" }, "(" + game.publisher + ")")
+											: game.platform
+												? h("span", { className: "text-xs text-[#556b78] font-normal truncate hidden sm:inline" }, "(" + game.platform + ")")
+												: null,
+									),
+									h("div", null, statusBadge),
 								),
-								// Table
 								h(
 									"div",
-									{ className: "min-w-0 flex-1 w-full text-xs" },
+									{ className: "site-listing-body p-3 bg-[#f8fbfc]" },
 									h(
-										"table",
-										{
-											className:
-												"w-full text-xs text-[#26343d] border-collapse",
-										},
-										h(
-											"tbody",
-											null,
-											game.publisher
-												? h(
-													"tr",
-													{ className: "border-b border-[#e1ebf0]" },
-													h(
-														"td",
-														{
-															className:
-																"py-1 font-bold text-[#164b70] w-24 shrink-0 align-top",
-														},
-														"Publisher:",
-													),
-													h(
-														"td",
-														{ className: "py-1 text-[#3b4d57]" },
-														game.publisher,
-													),
-												)
-												: null,
-											game.platform
-												? h(
-													"tr",
-													{ className: "border-b border-[#e1ebf0]" },
-													h(
-														"td",
-														{
-															className:
-																"py-1 font-bold text-[#164b70] w-24 shrink-0 align-top",
-														},
-														"Platform:",
-													),
-													h(
-														"td",
-														{ className: "py-1 text-[#3b4d57]" },
-														game.platform,
-													),
-												)
-												: null,
-											game.status
-												? h(
-													"tr",
-													{ className: "border-b border-[#e1ebf0]" },
-													h(
-														"td",
-														{
-															className:
-																"py-1 font-bold text-[#164b70] w-24 shrink-0 align-top",
-														},
-														"Status:",
-													),
-													h(
-														"td",
-														{ className: "py-1 text-[#3b4d57]" },
-														h("strong", null, game.status),
-														game.tags && game.tags.length
-															? " (" +
-															(Array.isArray(game.tags)
-																? game.tags.join(", ")
-																: game.tags) +
-															")"
-															: null,
-													),
-												)
-												: null,
-											game.description
-												? h(
-													"tr",
-													{ className: "border-b border-[#e1ebf0]" },
-													h(
-														"td",
-														{
-															className:
-																"py-1 font-bold text-[#164b70] w-24 shrink-0 align-top",
-														},
-														"Notes:",
-													),
-													h(
-														"td",
-														{
-															className:
-																"py-1 text-[#26343d] leading-relaxed italic",
-														},
-														'"' + game.description + '"',
-													),
-												)
-												: null,
-										),
+										"div",
+										{ className: "site-listing-image-col" },
+										coverSrc
+											? h(
+												"div",
+												{ className: "site-listing-frame shadow-[1px_1px_2px_rgba(0,0,0,0.12)]" },
+												h("img", { src: coverSrc, alt: coverAlt }),
+											)
+											: h("div", { className: "site-listing-placeholder" }, "GAME"),
 									),
-									game.link
-										? h(
-											"div",
-											{ className: "pt-2 flex justify-end" },
+									h(
+										"div",
+										{ className: "min-w-0 flex-1 w-full text-xs" },
+										h(
+											"table",
+											{ className: "w-full text-xs text-[#26343d] border-collapse" },
 											h(
-												"span",
-												{
-													className:
-														"site-button-2007 inline-block px-3 py-1 text-xs",
-												},
-												"Visit Official Website »",
+												"tbody",
+												null,
+												game.publisher
+													? h(
+														"tr",
+														{ className: "border-b border-[#e1ebf0]" },
+														h("td", { className: "py-1 font-bold text-[#164b70] w-24 shrink-0 align-top" }, "Publisher:"),
+														h("td", { className: "py-1 text-[#3b4d57]" }, game.publisher),
+													)
+													: null,
+												game.platform
+													? h(
+														"tr",
+														{ className: "border-b border-[#e1ebf0]" },
+														h("td", { className: "py-1 font-bold text-[#164b70] w-24 shrink-0 align-top" }, "Platform:"),
+														h(
+															"td",
+															{ className: "py-1 text-[#3b4d57]" },
+															h("span", { className: "inline-block bg-[#eef4f7] border border-[#b7cbd6] px-1.5 py-0.2 rounded font-semibold text-[#164b70]" }, game.platform),
+														),
+													)
+													: null,
+												game.status
+													? h(
+														"tr",
+														{ className: "border-b border-[#e1ebf0]" },
+														h("td", { className: "py-1 font-bold text-[#164b70] w-24 shrink-0 align-top" }, "Status:"),
+														h(
+															"td",
+															{ className: "py-1 text-[#3b4d57]" },
+															h("strong", { className: "capitalize" }, String(game.status).replace(/-/g, " ")),
+															game.tags && game.tags.length
+																? h("span", { className: "text-[#485b66] ml-1" }, "(" + (Array.isArray(game.tags) ? game.tags.join(", ") : game.tags) + ")")
+																: null,
+														),
+													)
+													: null,
+												game.description
+													? h(
+														"tr",
+														{ className: "border-b border-[#e1ebf0]" },
+														h("td", { className: "py-1 font-bold text-[#164b70] w-24 shrink-0 align-top" }, "Timeline Note:"),
+														h("td", { className: "py-1 text-[#26343d] leading-relaxed italic bg-[#f0f6f9] p-2 rounded mt-1 block sm:table-cell" }, '"' + game.description + '"'),
+													)
+													: null,
 											),
-										)
-										: null,
+										),
+										game.link
+											? h(
+												"div",
+												{ className: "pt-2 flex justify-end" },
+												h("span", { className: "site-button-2007 inline-block px-3 py-1 text-xs font-semibold" }, "Official Game Page »"),
+											)
+											: null,
+									),
 								),
 							),
 						);
@@ -3973,24 +4365,44 @@
 					null,
 					renderInPageSubnav("games"),
 					h(
-						"h2",
+						"div",
+						{ className: "border-b border-[#b7cbd6] pb-2 flex flex-wrap items-baseline justify-between gap-2" },
+						h(
+							"div",
+							null,
+							h("h2", { className: "text-lg font-bold text-[#164b70] m-0" }, heading),
+							intro ? h("p", { className: "mt-1 text-sm leading-relaxed text-[#26343d]" }, intro) : null,
+						),
+					),
+					h(
+						"div",
+						{ className: "my-4 p-2 bg-[#f4f8fa] border border-[#b7cbd6] flex items-center justify-between text-xs select-none" },
+						h("span", { className: "font-bold text-[#164b70] uppercase tracking-wider text-[11px]" }, "Timeline Flow"),
+						h("span", { className: "site-button-2007 px-2 py-0.5 text-[11px] font-semibold" }, "Chronological ⇅"),
+					),
+					h(
+						"div",
+						{ className: "mb-4 px-3 py-1.5 bg-[#eaf2f6] border-l-4 border-[#164b70] border-y border-r flex items-center justify-between text-xs" },
+						h("span", { className: "font-bold text-[#164b70]" }, "ORIGIN: Where It All Began (First Games Played)"),
+						h("span", { className: "text-[11px] text-[#556b78] font-semibold" }, "Game #" + totalGames),
+					),
+					h(
+						"div",
 						{
 							className:
-								"border-b border-[#b7cbd6] pb-1 text-lg font-bold text-[#164b70]",
+								"relative pl-7 sm:pl-9 mt-4 before:content-[''] before:absolute before:left-3 sm:before:left-3.5 before:top-2 before:bottom-4 before:w-0.5 before:bg-[#8faab8]",
 						},
-						heading,
+						h("div", { className: "flex flex-col space-y-6" }, itemsListElements),
 					),
-					intro
-						? h(
-							"p",
-							{ className: "mt-3 text-sm leading-relaxed text-[#26343d]" },
-							intro,
-						)
-						: null,
-					h("div", { className: "mt-4 space-y-4" }, itemsListElements),
+					h(
+						"div",
+						{ className: "mt-6 px-3 py-1.5 bg-[#eaf2f6] border-l-4 border-[#2e7d32] border-y border-r flex items-center justify-between text-xs" },
+						h("span", { className: "font-bold text-[#2e7d32]" }, "PRESENT: Latest & Ongoing Gaming Era"),
+						h("span", { className: "text-[11px] text-[#2e7d32] font-semibold" }, "Game #1"),
+					),
 					h(
 						"p",
-						{ className: "mt-6" },
+						{ className: "mt-8" },
 						h(
 							"a",
 							{
@@ -4192,12 +4604,12 @@
 										"div",
 										{
 											className:
-												"relative w-full aspect-[3/4] overflow-hidden bg-[#e4eef2] border border-[#7892a3] p-1.5 bg-white shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)] flex items-center justify-center",
+												"relative w-full aspect-3/4 overflow-hidden bg-[#e4eef2] border border-[#7892a3] p-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)] flex items-center justify-center",
 										},
 										avatarSrc
 											? h("img", {
 												src: avatarSrc,
-												alt: friend.name || "",
+												alt: friend.avatarAlt || friend.name || "",
 												className:
 													"w-full h-auto max-h-full object-contain block mx-auto drop-shadow-[0_2px_4px_rgba(0,0,0,0.12)]",
 											})
@@ -4376,12 +4788,12 @@
 										"div",
 										{
 											className:
-												"relative w-full aspect-[4/3] overflow-hidden bg-[#e4eef2] border border-[#7892a3] p-1.5 bg-white shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)] flex items-center justify-center",
+												"relative w-full aspect-4/3 overflow-hidden bg-[#e4eef2] border border-[#7892a3] p-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)] flex items-center justify-center",
 										},
 										photoSrc
 											? h("img", {
 												src: photoSrc,
-												alt: photo.title || "",
+												alt: photo.alt || photo.title || "",
 												className:
 													"w-full h-auto max-h-full object-contain block mx-auto drop-shadow-[0_2px_4px_rgba(0,0,0,0.12)]",
 											})
@@ -4393,25 +4805,44 @@
 									),
 									h(
 										"div",
-										{ className: "mt-2.5" },
+										{ className: "mt-2.5 flex-1 flex flex-col justify-between" },
 										h(
-											"h4",
-											{
-												className:
-													"font-bold text-xs text-[#164b70] tracking-tight uppercase leading-snug line-clamp-1 min-h-[1.1rem]",
-											},
-											photo.title || "Desk Photo",
-										),
-										photo.caption
-											? h(
-												"p",
+											"div",
+											null,
+											h(
+												"h4",
 												{
 													className:
-														"text-[11px] text-[#556b78] line-clamp-2 min-h-[2rem] mt-0.5",
+														"font-bold text-xs text-[#164b70] tracking-tight uppercase leading-snug line-clamp-1 min-h-[1.1rem]",
 												},
-												photo.caption,
-											)
-											: null,
+												photo.title || "Desk Photo",
+											),
+											photo.caption
+												? h(
+													"p",
+													{
+														className:
+															"text-[11px] text-[#556b78] line-clamp-2 min-h-8 mt-0.5",
+													},
+													photo.caption,
+												)
+												: null,
+										),
+										h(
+											"div",
+											{
+												className:
+													"mt-2 pt-1.5 border-t border-dashed border-[#d8e5ec] flex items-center justify-between text-[11px]",
+											},
+											photo.date
+												? h("span", { className: "text-[#485b66] text-[10px]" }, photo.date)
+												: h("span", null),
+											h(
+												"span",
+												{ className: "text-[#064f83] font-semibold underline text-[10px]" },
+												"View Photo »",
+											),
+										),
 									),
 								);
 							}),
@@ -4784,9 +5215,9 @@
 												"span",
 												{
 													className:
-														"text-[#064f83] font-semibold text-[10px]",
+														"text-[#064f83] font-semibold underline text-[10px]",
 												},
-												item.progress || "Details »",
+												"Details »",
 											),
 										),
 									),
@@ -4801,6 +5232,10 @@
 						"No anime listed yet.",
 					);
 				}
+
+				var watchingCount = seriesList.filter(function (it) { return it && it.status === "currently-watching"; }).length;
+				var watchedCount = seriesList.filter(function (it) { return it && it.status === "watched"; }).length;
+				var planCount = seriesList.filter(function (it) { return it && it.status === "plan-to-watch"; }).length;
 
 				var animeContent = h(
 					"div",
@@ -4821,6 +5256,43 @@
 							intro,
 						)
 						: null,
+					h(
+						"div",
+						{
+							className:
+								"mt-4 mb-6 flex flex-wrap items-center justify-between gap-2 text-xs select-none border-y border-[#b7cbd6] py-2 bg-[#f4f8fa]",
+						},
+						h(
+							"div",
+							{ className: "flex items-center gap-1.5 flex-wrap" },
+							h("span", { className: "font-bold text-[#164b70] uppercase tracking-wider text-[11px] mr-1" }, "Filter:"),
+							h(
+								"span",
+								{ className: "site-button-2007 px-2.5 py-0.5 text-xs font-semibold inline-flex items-center gap-1.5 anime-filter-btn active" },
+								h("span", null, "All"),
+								h("span", { className: "bg-[#164b70] text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold leading-none" }, String(seriesList.length)),
+							),
+							h(
+								"span",
+								{ className: "site-button-2007 px-2.5 py-0.5 text-xs font-semibold inline-flex items-center gap-1.5 anime-filter-btn" },
+								h("span", null, "Watching"),
+								h("span", { className: "bg-[#164b70] text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold leading-none" }, String(watchingCount)),
+							),
+							h(
+								"span",
+								{ className: "site-button-2007 px-2.5 py-0.5 text-xs font-semibold inline-flex items-center gap-1.5 anime-filter-btn" },
+								h("span", null, "Watched"),
+								h("span", { className: "bg-[#2e7d32] text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold leading-none" }, String(watchedCount)),
+							),
+							h(
+								"span",
+								{ className: "site-button-2007 px-2.5 py-0.5 text-xs font-semibold inline-flex items-center gap-1.5 anime-filter-btn" },
+								h("span", null, "Plan to Watch"),
+								h("span", { className: "bg-[#556b78] text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold leading-none" }, String(planCount)),
+							),
+						),
+						h("span", { className: "text-[11px] text-[#556b78] font-medium" }, "Showing " + seriesList.length + " of " + seriesList.length + " series"),
+					),
 					h("div", { className: "mt-6" }, seriesElements),
 					h(
 						"p",
@@ -4913,10 +5385,14 @@
 				var tagline = entry.getIn(["data", "tagline"]) || "WELCOME TO MY HOMEPAGE";
 				var rawHeaderBanner = entry.getIn(["data", "headerBanner"]);
 				var headerBannerSrc = resolveAssetUrl(this.props.getAsset, rawHeaderBanner);
+				var footerTitle = entry.getIn(["data", "footerTitle"]) || "Thanks for stopping by!";
+				var footerText = entry.getIn(["data", "footer"]) || "All rights reserved.";
 				var authorObj = entry.getIn(["data", "author"]);
 				var authorName = (authorObj && authorObj.get ? authorObj.get("name") : authorObj && authorObj.name) || "Amitendu";
 				var authorBio = (authorObj && authorObj.get ? authorObj.get("bio") : authorObj && authorObj.bio) || "Building small things for the web.";
 				var authorRole = (authorObj && authorObj.get ? authorObj.get("role") : authorObj && authorObj.role) || "Developer & Maker";
+				var rawAvatar = authorObj && (authorObj.get ? authorObj.get("avatar") : authorObj.avatar);
+				var authorAvatar = resolveAssetUrl(this.props.getAsset, rawAvatar) || "/images/2026-10-14-authors-amitendu-bikash-dhusiya.webp";
 
 				var siteConfigContent = h(
 					"div",
@@ -4932,7 +5408,7 @@
 					h(
 						"p",
 						{ className: "mt-3 text-sm text-[#26343d]" },
-						"Live preview of global site header, navigation, sidebars, and footer reflecting your site settings:",
+						"Live preview of global site header, navigation, sidebar author card, and footer reflecting your site settings:",
 					),
 					h(
 						"div",
@@ -4944,20 +5420,9 @@
 						h("p", { className: "text-xs text-[#536a75] mt-1" }, "DEFAULT TAGLINE: " + tagline),
 						h("p", { className: "text-xs text-[#536a75] mt-1" }, "AUTHOR: " + authorName + " (" + authorRole + ")"),
 						h("p", { className: "text-xs text-[#536a75] mt-1" }, "BIO: " + authorBio),
+						h("p", { className: "text-xs text-[#536a75] mt-1" }, "FOOTER: " + footerTitle + " — " + footerText),
 					),
 				);
-
-				var annObj = entry.getIn(["data", "announcement"]);
-				var ann = null;
-				if (annObj) {
-					ann = {
-						enabled: annObj.get ? annObj.get("enabled") : annObj.enabled,
-						type: (annObj.get ? annObj.get("type") : annObj.type) || "info",
-						message: annObj.get ? annObj.get("message") : annObj.message,
-						linkText: annObj.get ? annObj.get("linkText") : annObj.linkText,
-						linkUrl: annObj.get ? annObj.get("linkUrl") : annObj.linkUrl,
-					};
-				}
 
 				return renderFullSiteShell(
 					tagline,
@@ -4966,7 +5431,21 @@
 					"home",
 					null,
 					headerBannerSrc,
-					ann,
+					undefined,
+					{
+						showAuthorCard: true,
+						site: {
+							title: title,
+							footerTitle: footerTitle,
+							footer: footerText,
+							author: {
+								name: authorName,
+								role: authorRole,
+								avatar: authorAvatar,
+								bio: authorBio,
+							},
+						},
+					},
 				);
 			},
 		});
@@ -4994,7 +5473,7 @@
 		CMS.registerPreviewTemplate("site-config", SiteConfigPreview);
 		CMS.registerPreviewTemplate("site", SiteConfigPreview);
 
-		// 7. Custom Blog Landing Page Preview in Full Site Shell
+		// 7. Custom Blog Landing Page Preview in Full Site Shell (matches src/blog.njk)
 		var BlogPagePreview = createClass({
 			render: function () {
 				var entry = this.props.entry;
@@ -5005,6 +5484,25 @@
 				var intro =
 					entry.getIn(["data", "intro"]) ||
 					"Notes from my corner of the web.";
+
+				var sampleBlogCards = [
+					{
+						title: "How to Update BIOS on GIGABYTE B560M DS3H AC",
+						date: "Nov 10, 2026",
+						author: "Amitendu Bikash Dhusiya",
+						desc: "A step-by-step guide to updating the BIOS on the GIGABYTE B560M DS3H AC (Rev. 1.x), covering Q-Flash, EFI Shell, and Q-Flash Plus.",
+						image: "/images/how-to-update-bios-on-gigabyte-b560m.jpg",
+						url: "/blog/2026-11-10-how-to-update-bios-on-gigabyte-b560m-ds3h-ac/",
+					},
+					{
+						title: "Hello World!",
+						date: "May 5, 2026",
+						author: "Amitendu Bikash Dhusiya",
+						desc: "A small beginning. Sharing why I started writing and what this space will focus on.",
+						image: "/images/2026-10-15-blog-hello-world.webp",
+						url: "/blog/2026-05-04-hello-world/",
+					},
+				];
 
 				var blogPageContent = h(
 					"div",
@@ -5018,23 +5516,43 @@
 						heading,
 					),
 					h("p", { className: "mt-3" }, intro),
-					h(
-						"div",
-						{
-							className:
-								"mt-6 border border-[#b7cbd6] bg-[#f4f8fa] p-4 text-center text-xs text-[#71828b] shadow-[inset_0_1px_0_#fff]",
-						},
-						h(
-							"p",
-							{ className: "font-bold text-sm text-[#164b70]" },
-							"Blog Landing Page Preview",
-						),
-						h(
-							"p",
-							{ className: "mt-1" },
-							"Published blog posts will appear here dynamically in reverse chronological order.",
-						),
-					),
+					sampleBlogCards.map(function (post, idx) {
+						return h(
+							"article",
+							{ key: idx, className: "site-card mt-6 border border-[#b7cbd6] bg-[#f4f8fa] p-4" },
+							h(
+								"div",
+								{ className: "site-card-row flex items-center justify-between gap-4" },
+								h(
+									"div",
+									{ className: "min-w-0 flex-1" },
+									h(
+										"h3",
+										{ className: "font-bold text-[#164b70]" },
+										h("a", { className: "text-[#164b70] underline hover:text-[#c0392b]", href: post.url }, post.title),
+									),
+									h(
+										"p",
+										{ className: "mt-2 text-xs text-[#485b66]" },
+										post.date + " · by " + post.author + " ",
+										h("a", { className: "text-[#064f83] underline hover:text-[#c0392b]", href: post.url + "#comments" }, "comments"),
+									),
+									h("p", { className: "mt-2 text-sm leading-relaxed" }, post.desc),
+								),
+								post.image
+									? h(
+										"a",
+										{ href: post.url, className: "shrink-0" },
+										h("img", {
+											className: "site-card-image h-24 w-28 max-w-full object-cover",
+											src: post.image,
+											alt: post.title,
+										}),
+									)
+									: null,
+							),
+						);
+					}),
 				);
 
 				var rawHeaderBanner = entry.getIn(["data", "headerBanner"]);
@@ -5055,7 +5573,7 @@
 		});
 		CMS.registerPreviewTemplate("blog-page", BlogPagePreview);
 
-		// 8. Custom Portfolio Landing Page Preview in Full Site Shell
+		// 8. Custom Portfolio Landing Page Preview in Full Site Shell (matches src/portfolio.njk)
 		var PortfolioPagePreview = createClass({
 			render: function () {
 				var entry = this.props.entry;
@@ -5066,35 +5584,80 @@
 				var intro =
 					entry.getIn(["data", "intro"]) ||
 					"A few things I have made on the internet.";
+				var showFilters = entry.getIn(["data", "showFilters"]);
+				if (showFilters === undefined) showFilters = true;
+				var emptyStateText =
+					entry.getIn(["data", "emptyStateText"]) ||
+					"There are no portfolio projects published yet. Check back soon!";
+				var ctaText = entry.getIn(["data", "ctaText"]);
+				var ctaUrl = entry.getIn(["data", "ctaUrl"]);
+
+				var filterLabels = ["All", "Desktop", "Android", "Web", "Tools", "Academic"];
 
 				var portfolioPageContent = h(
 					"div",
 					null,
 					h(
-						"h2",
-						{
-							className:
-								"border-b border-[#b7cbd6] pb-1 text-lg font-bold text-[#164b70]",
-						},
-						heading,
+						"div",
+						{ className: "site-portfolio-header mb-5 border-b border-[#b7cbd6] pb-3" },
+						h(
+							"div",
+							{ className: "flex flex-wrap items-baseline justify-between gap-2" },
+							h(
+								"div",
+								null,
+								h(
+									"h2",
+									{ className: "text-xl sm:text-2xl font-bold text-[#164b70] uppercase tracking-tight m-0" },
+									heading,
+								),
+								h(
+									"p",
+									{ className: "mt-1 text-xs sm:text-sm text-[#3b4d57]" },
+									intro,
+								),
+							),
+							ctaText && ctaUrl
+								? h(
+									"div",
+									null,
+									h(
+										"a",
+										{ className: "site-button-2007 text-xs font-bold px-3 py-1 inline-block", href: ctaUrl },
+										ctaText,
+									),
+								)
+								: null,
+						),
 					),
-					h("p", { className: "mt-3" }, intro),
+					showFilters
+						? h(
+							"div",
+							{ className: "site-filter-bar mb-5 flex flex-wrap items-center gap-1.5 text-xs select-none" },
+							h("span", { className: "font-bold text-[#164b70] mr-1 text-[11px] uppercase tracking-wider" }, "Filter:"),
+							filterLabels.map(function (lbl, idx) {
+								return h(
+									"span",
+									{
+										key: lbl,
+										className:
+											idx === 0
+												? "site-filter-btn px-2.5 py-0.5 border border-[#7892a3] bg-[#164b70] text-white font-bold text-xs shadow-[inset_0_1px_1px_rgba(0,0,0,0.25)]"
+												: "site-filter-btn px-2.5 py-0.5 border border-[#9bb0be] bg-white text-[#164b70] text-xs",
+									},
+									lbl,
+								);
+							}),
+						)
+						: null,
 					h(
 						"div",
 						{
 							className:
-								"mt-6 border border-[#b7cbd6] bg-[#f4f8fa] p-4 text-center text-xs text-[#71828b] shadow-[inset_0_1px_0_#fff]",
+								"mt-6 border border-[#b7cbd6] bg-[#f4f8fa] p-4 text-center text-xs text-[#485b66] shadow-[inset_0_1px_0_#fff]",
 						},
-						h(
-							"p",
-							{ className: "font-bold text-sm text-[#164b70]" },
-							"Portfolio Landing Page Preview",
-						),
-						h(
-							"p",
-							{ className: "mt-1" },
-							"Published portfolio projects will appear here dynamically.",
-						),
+						h("p", { className: "font-bold text-sm text-[#164b70]" }, "No Portfolio"),
+						h("p", { className: "mt-1" }, emptyStateText),
 					),
 				);
 
@@ -5116,7 +5679,7 @@
 		});
 		CMS.registerPreviewTemplate("portfolio-page", PortfolioPagePreview);
 
-		// 9. Custom Author Profile Preview in Full Site Shell
+		// 9. Custom Author Profile Preview in Full Site Shell (matches src/authors/shadow-amitendu.md)
 		var AuthorPreview = createClass({
 			render: function () {
 				var entry = this.props.entry;
@@ -5129,39 +5692,35 @@
 					"div",
 					null,
 					h(
-						"h2",
-						{
-							className:
-								"border-b border-[#b7cbd6] pb-1 text-lg font-bold text-[#164b70]",
-						},
-						"Author Profile: " + name,
-					),
-					h(
 						"div",
 						{
 							className:
-								"mt-4 flex items-start gap-4 border border-[#b7cbd6] bg-[#f8fbfc] p-4 shadow-[inset_0_1px_0_#fff]",
+								"site-card border border-[#b7cbd6] bg-[#f4f8fa] p-6 shadow-[inset_0_1px_0_#fff]",
 						},
-						imageSrc
-							? h("img", {
-								className:
-									"site-profile-frame h-20 w-20 shrink-0 object-cover",
-								src: imageSrc,
-								alt: name,
-							})
-							: null,
 						h(
 							"div",
-							{ className: "flex-1" },
+							{ className: "flex items-start gap-4" },
+							imageSrc
+								? h("img", {
+									className:
+										"site-profile-frame h-24 w-24 shrink-0 object-cover",
+									src: imageSrc,
+									alt: name,
+								})
+								: null,
 							h(
-								"h3",
-								{ className: "font-bold text-base text-[#164b70]" },
-								name,
-							),
-							h(
-								"p",
-								{ className: "mt-2 text-xs leading-relaxed text-[#26343d]" },
-								bio,
+								"div",
+								null,
+								h(
+									"h2",
+									{ className: "font-bold text-lg text-[#164b70]" },
+									name,
+								),
+								h(
+									"p",
+									{ className: "mt-2 text-sm leading-relaxed text-[#26343d]" },
+									bio,
+								),
 							),
 						),
 					),
@@ -5172,16 +5731,16 @@
 							"a",
 							{
 								className: "text-[#064f83] underline hover:text-[#c0392b]",
-								href: "/",
+								href: "/about/",
 							},
-							"← back to home",
+							"← view full about page",
 						),
 					),
 				);
 
 				return renderFullSiteShell(
 					"AUTHOR PROFILE",
-					name,
+					"Author Profile",
 					authorContent,
 					"about",
 					[{ label: "about", url: "/about/" }, { label: name }],
@@ -5873,7 +6432,7 @@
 										item.label,
 										item.icon,
 									);
-									var iconSrc = "/images/icons/" + iconKey + ".png";
+									var iconSrc = "/assets/icons/macos-" + iconKey + ".png";
 									return h(
 										"div",
 										{
@@ -5887,7 +6446,7 @@
 											src: iconSrc,
 											alt: item.label,
 											onError: function (e) {
-												e.target.src = "/images/icons/safari.png";
+												e.target.src = "/assets/icons/macos-safari.png";
 											},
 										}),
 										h(
@@ -7475,650 +8034,6 @@
 				);
 			},
 		});
-
-		// ==========================================
-		// 4.4 LIVE PREVIEW TEMPLATES AND STYLES
-		// ==========================================
-		CMS.registerPreviewStyle("/assets/styles.css");
-		CMS.registerPreviewStyle(
-			"https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,400;0,600;0,700;1,400&family=Bebas+Neue&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
-		);
-
-		var BlogPreview = createClass({
-			render: function () {
-				var entry = this.props.entry;
-				var data = entry.get("data");
-				var title = data.get("title") || "Untitled Post";
-				var date = data.get("date");
-				var updated = data.get("updated");
-				var author = data.get("author");
-				var image = this.props.getAsset(data.get("image"));
-				var imageAlt = data.get("imageAlt") || title;
-				var mood = data.get("mood");
-				var music = data.get("music");
-				var topics = data.get("topics");
-				var topicsList = topics
-					? Array.isArray(topics)
-						? topics
-						: topics.toJS
-							? topics.toJS()
-							: []
-					: [];
-				var body = this.props.widgetFor("body");
-
-				return h(
-					"div",
-					{
-						className: "site-shell",
-						style: {
-							padding: "16px",
-							maxWidth: "800px",
-							margin: "0 auto",
-							fontFamily: "'Barlow Condensed', sans-serif",
-						},
-					},
-					h(
-						"div",
-						{
-							className: "site-card",
-							style: {
-								background: "#fff",
-								border: "1px solid #9bb0be",
-								boxShadow: "2px 2px 0 #cad6de",
-							},
-						},
-						h(
-							"div",
-							{
-								style: {
-									background: "#e4eef2",
-									borderBottom: "1px solid #c6d7e0",
-									padding: "8px 12px",
-									display: "flex",
-									justifyContent: "space-between",
-									alignItems: "baseline",
-								},
-							},
-							h(
-								"h1",
-								{
-									style: {
-										margin: 0,
-										fontSize: "20px",
-										fontWeight: "bold",
-										color: "#164b70",
-										textTransform: "uppercase",
-									},
-								},
-								title,
-							),
-							date
-								? h(
-									"span",
-									{ style: { fontSize: "12px", color: "#556b78" } },
-									String(date).slice(0, 10),
-								)
-								: null,
-						),
-						h(
-							"div",
-							{
-								style: {
-									padding: "8px 12px",
-									background: "#f8fbfc",
-									borderBottom: "1px solid #e1ebf0",
-									fontSize: "12px",
-									color: "#556b78",
-									display: "flex",
-									flexWrap: "wrap",
-									gap: "12px",
-								},
-							},
-							author
-								? h("span", null, h("strong", null, "By: "), author)
-								: null,
-							updated
-								? h(
-									"span",
-									null,
-									h("strong", null, "Updated: "),
-									String(updated).slice(0, 10),
-								)
-								: null,
-							mood
-								? h("span", null, h("strong", null, "Mood: "), mood)
-								: null,
-							music
-								? h("span", null, h("strong", null, "Music: "), music)
-								: null,
-						),
-						image
-							? h(
-								"div",
-								{
-									style: {
-										padding: "12px",
-										textAlign: "center",
-										background: "#0a1926",
-									},
-								},
-								h("img", {
-									src: image.toString(),
-									alt: imageAlt,
-									style: {
-										maxWidth: "100%",
-										maxHeight: "400px",
-										objectFit: "contain",
-										margin: "0 auto",
-									},
-								}),
-							)
-							: null,
-						h(
-							"div",
-							{
-								className: "site-prose",
-								style: {
-									padding: "16px",
-									fontSize: "15px",
-									lineHeight: "1.6",
-									color: "#26343d",
-								},
-							},
-							body,
-						),
-						topicsList.length > 0
-							? h(
-								"div",
-								{
-									style: {
-										padding: "10px 16px",
-										borderTop: "1px solid #e1ebf0",
-										background: "#f8fbfc",
-										display: "flex",
-										gap: "6px",
-										flexWrap: "wrap",
-										alignItems: "center",
-									},
-								},
-								h(
-									"span",
-									{
-										style: {
-											fontSize: "11px",
-											fontWeight: "bold",
-											color: "#164b70",
-										},
-									},
-									"TOPICS:",
-								),
-								topicsList.map(function (t) {
-									return h(
-										"span",
-										{
-											key: t,
-											style: {
-												background: "#e4eef2",
-												border: "1px solid #b7cbd6",
-												color: "#164b70",
-												padding: "1px 6px",
-												fontSize: "11px",
-												borderRadius: "3px",
-											},
-										},
-										"#" + t,
-									);
-								}),
-							)
-							: null,
-					),
-				);
-			},
-		});
-		CMS.registerPreviewTemplate("blog", BlogPreview);
-
-		var PortfolioPreview = createClass({
-			render: function () {
-				var entry = this.props.entry;
-				var data = entry.get("data");
-				var title = data.get("title") || "Untitled Project";
-				var headerTagline = data.get("headerTagline") || "PORTFOLIO PROJECT";
-				var description = data.get("description") || "";
-				var projectType = data.get("projectType") || "web";
-				var projectStatus = data.get("projectStatus") || "in-progress";
-				var platforms = data.get("platforms");
-				var platformsList = platforms
-					? Array.isArray(platforms)
-						? platforms
-						: platforms.toJS
-							? platforms.toJS()
-							: []
-					: [];
-				var role = data.get("role");
-				var context = data.get("context");
-				var duration = data.get("duration");
-				var stack = data.get("stack");
-				var stackList = stack
-					? Array.isArray(stack)
-						? stack
-						: stack.toJS
-							? stack.toJS()
-							: []
-					: [];
-				var highlights = data.get("highlights");
-				var highlightsList = highlights
-					? Array.isArray(highlights)
-						? highlights
-						: highlights.toJS
-							? highlights.toJS()
-							: []
-					: [];
-				var links = data.get("links");
-				var linksList = links
-					? Array.isArray(links)
-						? links
-						: links.toJS
-							? links.toJS()
-							: []
-					: [];
-				var gallery = data.get("gallery");
-				var galleryList = gallery
-					? Array.isArray(gallery)
-						? gallery
-						: gallery.toJS
-							? gallery.toJS()
-							: []
-					: [];
-				var image = this.props.getAsset(data.get("image"));
-				var imageAlt = data.get("imageAlt") || title;
-				var body = this.props.widgetFor("body");
-				var self = this;
-
-				return h(
-					"div",
-					{
-						className: "site-shell",
-						style: {
-							padding: "16px",
-							maxWidth: "900px",
-							margin: "0 auto",
-							fontFamily: "'Barlow Condensed', sans-serif",
-						},
-					},
-					h(
-						"div",
-						{
-							className: "site-card",
-							style: {
-								background: "#fff",
-								border: "1px solid #9bb0be",
-								boxShadow: "2px 2px 0 #cad6de",
-							},
-						},
-						h(
-							"div",
-							{
-								style: {
-									background: "#e4eef2",
-									borderBottom: "1px solid #c6d7e0",
-									padding: "10px 14px",
-									display: "flex",
-									flexWrap: "wrap",
-									justifyContent: "space-between",
-									alignItems: "center",
-									gap: "8px",
-								},
-							},
-							h(
-								"div",
-								null,
-								h(
-									"span",
-									{
-										style: {
-											display: "block",
-											fontSize: "10px",
-											fontWeight: "bold",
-											color: "#556b78",
-											letterSpacing: "1px",
-										},
-									},
-									headerTagline,
-								),
-								h(
-									"h1",
-									{
-										style: {
-											margin: 0,
-											fontSize: "22px",
-											fontWeight: "bold",
-											color: "#164b70",
-											textTransform: "uppercase",
-										},
-									},
-									title,
-								),
-							),
-							h(
-								"div",
-								{ style: { display: "flex", gap: "6px" } },
-								h(
-									"span",
-									{
-										style: {
-											background: "#164b70",
-											color: "#fff",
-											fontSize: "11px",
-											fontWeight: "bold",
-											padding: "2px 8px",
-											borderRadius: "2px",
-											textTransform: "uppercase",
-										},
-									},
-									projectType,
-								),
-								h(
-									"span",
-									{
-										style: {
-											background: "#e4eef2",
-											border: "1px solid #7892a3",
-											color: "#164b70",
-											fontSize: "11px",
-											fontWeight: "bold",
-											padding: "2px 8px",
-											borderRadius: "2px",
-											textTransform: "uppercase",
-										},
-									},
-									projectStatus,
-								),
-							),
-						),
-						h(
-							"div",
-							{
-								style: {
-									padding: "12px 14px",
-									background: "#f8fbfc",
-									borderBottom: "1px solid #e1ebf0",
-								},
-							},
-							description
-								? h(
-									"p",
-									{
-										style: {
-											fontSize: "14px",
-											color: "#26343d",
-											margin: "0 0 10px 0",
-										},
-									},
-									description,
-								)
-								: null,
-							h(
-								"div",
-								{
-									style: {
-										display: "flex",
-										flexWrap: "wrap",
-										gap: "16px",
-										fontSize: "12px",
-										color: "#556b78",
-									},
-								},
-								role ? h("span", null, h("strong", null, "Role: "), role) : null,
-								context
-									? h("span", null, h("strong", null, "Context: "), context)
-									: null,
-								duration
-									? h("span", null, h("strong", null, "Duration: "), duration)
-									: null,
-								platformsList.length > 0
-									? h(
-										"span",
-										null,
-										h("strong", null, "Platforms: "),
-										platformsList.join(", "),
-									)
-									: null,
-							),
-							stackList.length > 0
-								? h(
-									"div",
-									{
-										style: {
-											marginTop: "10px",
-											display: "flex",
-											flexWrap: "wrap",
-											gap: "4px",
-											alignItems: "center",
-										},
-									},
-									h(
-										"span",
-										{
-											style: {
-												fontSize: "11px",
-												fontWeight: "bold",
-												color: "#164b70",
-											},
-										},
-										"STACK:",
-									),
-									stackList.map(function (s) {
-										return h(
-											"span",
-											{
-												key: s,
-												style: {
-													background: "#fff",
-													border: "1px solid #9bb0be",
-													color: "#164b70",
-													padding: "1px 6px",
-													fontSize: "11px",
-													borderRadius: "2px",
-												},
-											},
-											s,
-										);
-									}),
-								)
-								: null,
-							linksList.length > 0
-								? h(
-									"div",
-									{
-										style: {
-											marginTop: "10px",
-											display: "flex",
-											flexWrap: "wrap",
-											gap: "6px",
-										},
-									},
-									linksList.map(function (l) {
-										var lData = l.toJS ? l.toJS() : l;
-										return h(
-											"a",
-											{
-												key: lData.label || lData.url,
-												href: lData.url,
-												target: "_blank",
-												style: {
-													background: "#164b70",
-													color: "#fff",
-													padding: "4px 10px",
-													fontSize: "11px",
-													fontWeight: "bold",
-													textDecoration: "none",
-													borderRadius: "2px",
-												},
-											},
-											(lData.label || "Link") + " »",
-										);
-									}),
-								)
-								: null,
-						),
-						image
-							? h(
-								"div",
-								{
-									style: {
-										padding: "12px",
-										textAlign: "center",
-										background: "#0a1926",
-									},
-								},
-								h("img", {
-									src: image.toString(),
-									alt: imageAlt,
-									style: {
-										maxWidth: "100%",
-										maxHeight: "400px",
-										objectFit: "contain",
-										margin: "0 auto",
-									},
-								}),
-							)
-							: null,
-						highlightsList.length > 0
-							? h(
-								"div",
-								{
-									style: {
-										padding: "12px 14px",
-										borderBottom: "1px solid #e1ebf0",
-										background: "#f8fbfc",
-									},
-								},
-								h(
-									"h4",
-									{
-										style: {
-											margin: "0 0 6px 0",
-											fontSize: "12px",
-											fontWeight: "bold",
-											color: "#164b70",
-											textTransform: "uppercase",
-										},
-									},
-									"Key Highlights:",
-								),
-								h(
-									"ul",
-									{
-										style: {
-											margin: 0,
-											paddingLeft: "20px",
-											fontSize: "13px",
-											color: "#26343d",
-										},
-									},
-									highlightsList.map(function (hItem, i) {
-										return h(
-											"li",
-											{ key: i, style: { marginBottom: "4px" } },
-											hItem,
-										);
-									}),
-								),
-							)
-							: null,
-						h(
-							"div",
-							{
-								className: "site-prose",
-								style: {
-									padding: "16px",
-									fontSize: "15px",
-									lineHeight: "1.6",
-									color: "#26343d",
-								},
-							},
-							body,
-						),
-						galleryList.length > 0
-							? h(
-								"div",
-								{
-									style: {
-										padding: "14px",
-										borderTop: "1px solid #e1ebf0",
-										background: "#f8fbfc",
-									},
-								},
-								h(
-									"h4",
-									{
-										style: {
-											margin: "0 0 10px 0",
-											fontSize: "12px",
-											fontWeight: "bold",
-											color: "#164b70",
-											textTransform: "uppercase",
-										},
-									},
-									"Project Gallery:",
-								),
-								h(
-									"div",
-									{
-										style: {
-											display: "grid",
-											gridTemplateColumns:
-												"repeat(auto-fill, minmax(200px, 1fr))",
-											gap: "10px",
-										},
-									},
-									galleryList.map(function (gItem, idx) {
-										var gData = gItem.toJS ? gItem.toJS() : gItem;
-										var gImg = self.props.getAsset(gData.image);
-										return h(
-											"div",
-											{
-												key: idx,
-												style: {
-													border: "1px solid #9bb0be",
-													background: "#fff",
-													padding: "4px",
-												},
-											},
-											gImg
-												? h("img", {
-													src: gImg.toString(),
-													alt: gData.alt || "",
-													style: {
-														width: "100%",
-														height: "120px",
-														objectFit: "cover",
-													},
-												})
-												: null,
-											gData.caption
-												? h(
-													"p",
-													{
-														style: {
-															fontSize: "11px",
-															color: "#556b78",
-															margin: "4px 0 0 0",
-														},
-													},
-													gData.caption,
-												)
-												: null,
-										);
-									}),
-								),
-							)
-							: null,
-					),
-				);
-			},
-		});
-		CMS.registerPreviewTemplate("portfolio", PortfolioPreview);
 
 		// ==========================================
 		// 5. CONTENT VALIDATION LIFECYCLE HOOKS (preSave)

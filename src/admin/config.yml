@@ -43,10 +43,6 @@ collections:
             name: headerBanner
             widget: image
             required: false
-          - label: Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
-            required: false
           - label: Heading
             name: heading
             widget: string
@@ -98,10 +94,6 @@ collections:
           - label: Header Banner Image
             name: headerBanner
             widget: image
-            required: false
-          - label: Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
             required: false
           - label: Heading
             name: heading
@@ -180,10 +172,6 @@ collections:
           - label: Header Banner Image
             name: headerBanner
             widget: image
-            required: false
-          - label: Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
             required: false
           - label: Heading
             name: heading
@@ -326,10 +314,6 @@ collections:
             name: headerBanner
             widget: image
             required: false
-          - label: Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
-            required: false
           - label: Heading
             name: heading
             widget: string
@@ -422,10 +406,6 @@ collections:
           - label: Header Banner Image
             name: headerBanner
             widget: image
-            required: false
-          - label: Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
             required: false
           - label: Heading
             name: heading
@@ -527,10 +507,6 @@ collections:
             name: headerBanner
             widget: image
             required: false
-          - label: Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
-            required: false
           - label: Heading
             name: heading
             widget: string
@@ -554,10 +530,6 @@ collections:
                 widget: image
                 required: false
                 hint: Upload a small app icon (PNG, SVG, WEBP, ICO).
-              - label: Icon Alt Text
-                name: iconAlt
-                widget: string
-                required: false
               - label: Website / Download Link
                 name: link
                 widget: string
@@ -581,10 +553,6 @@ collections:
           - label: Header Banner Image
             name: headerBanner
             widget: image
-            required: false
-          - label: Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
             required: false
           - label: Heading
             name: heading
@@ -647,10 +615,6 @@ collections:
             widget: image
             required: false
             default: /images/header-banner.jpg
-          - label: Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
-            required: false
           - label: Heading
             name: heading
             widget: string
@@ -735,10 +699,6 @@ collections:
             widget: image
             required: false
             default: /images/header-banner.jpg
-          - label: Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
-            required: false
           - label: Heading / Full Name
             name: heading
             widget: string
@@ -892,19 +852,11 @@ collections:
             widget: image
             required: false
             default: /images/header-banner.jpg
-          - label: Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
-            required: false
           - label: Greeting GIF
             name: greetingGif
             widget: image
             required: false
             default: /images/hi.gif
-          - label: Greeting GIF Alt Text
-            name: greetingGifAlt
-            widget: string
-            required: false
           - label: About heading
             name: aboutTitle
             widget: string
@@ -984,10 +936,6 @@ collections:
             name: headerBanner
             widget: image
             required: false
-          - label: Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
-            required: false
           - label: Heading
             name: heading
             widget: string
@@ -1012,10 +960,6 @@ collections:
           - label: Header Banner Image
             name: headerBanner
             widget: image
-            required: false
-          - label: Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
             required: false
           - label: Heading
             name: heading
@@ -1063,10 +1007,6 @@ collections:
             widget: image
             required: false
             default: /images/header-banner.jpg
-          - label: Default Header Banner Alt Text
-            name: headerBannerAlt
-            widget: string
-            required: false
           - label: Email
             name: email
             widget: string
@@ -1099,12 +1039,6 @@ collections:
           - label: Footer title
             name: footerTitle
             widget: string
-          - label: Footer badge
-            name: footerBadge
-            widget: string
-          - label: Visitor count
-            name: visitorCount
-            widget: string
           - label: Author Profile
             name: author
             widget: object
@@ -1118,10 +1052,6 @@ collections:
               - label: Avatar
                 name: avatar
                 widget: image
-              - label: Avatar Alt Text
-                name: avatarAlt
-                widget: string
-                required: false
               - label: Mini Bio
                 name: bio
                 widget: string
@@ -1421,13 +1351,6 @@ collections:
         display_fields:
           - name
         default: Amitendu Bikash Dhusiya
-      - label: Canonical URL
-        name: canonical
-        widget: string
-        required: false
-        pattern:
-          - ^https?://.+
-          - Must be a full URL
       - label: Topics
         name: topics
         widget: list
@@ -1451,10 +1374,6 @@ collections:
       - label: Featured image alt text
         name: imageAlt
         widget: string
-        required: false
-      - label: Social share image (OG Image)
-        name: ogImage
-        widget: image
         required: false
       - label: Body
         name: body
@@ -1627,10 +1546,6 @@ collections:
             name: caption
             widget: string
             required: false
-      - label: Social share image
-        name: ogImage
-        widget: image
-        required: false
       - label: Body
         name: body
         widget: markdown
@@ -1662,10 +1577,6 @@ collections:
       - label: Profile image
         name: image
         widget: image
-        required: false
-      - label: Profile image alt text
-        name: imageAlt
-        widget: string
         required: false
       - label: Bio
         name: bio
