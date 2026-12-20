@@ -14,7 +14,7 @@ order: 1
 projectType: web
 platforms:
   - Web
-projectStatus: in-progress
+projectStatus: maintained
 role: Developer
 context: Personal
 duration: around 9 months
