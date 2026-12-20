@@ -34,7 +34,7 @@ links:
     url: https://github.com/ShadowAmitendu/ClassResources?utm_source=chatgpt.com
   - label: Go To Live Site
     url: https://shadowamitendu.github.io/ClassResources/
-image: /images/class-resources-for-bca-bba-draft.png
+image: /images/class-resources-for-bca-bba-draft-2.png
 ---
 # ClassResources
 
